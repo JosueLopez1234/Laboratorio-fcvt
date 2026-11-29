@@ -5,6 +5,7 @@ import { CalendarCheck, LogIn, Wrench, Package } from "lucide-react";
 import ShellDocente from "@/components/docente/ShellDocente";
 import BannerCarrusel from "@/components/docente/BannerCarrusel";
 import MisReservas from "@/components/forms/MisReservas";
+import MisMaterial from "@/components/forms/MisMaterial";
 
 const MENU = [
   { href: "/docente/solicitar", t: "Reservar laboratorio", i: CalendarCheck },
@@ -40,12 +41,19 @@ export default function DashboardDocente() {
         </div>
       </section>
 
-      <section className="dd-reservas">
+            <section className="dd-reservas">
         <div className="dd-reservas__head">
           <h2 className="dd-section-title">Mis reservas</h2>
           <Link href="/docente/reservas" className="dd-link">Ver todas ›</Link>
         </div>
         <MisReservas />
+      </section>
+
+      <section className="dd-reservas">
+        <div className="dd-reservas__head">
+          <h2 className="dd-section-title">Mis solicitudes de material</h2>
+        </div>
+        <MisMaterial />
       </section>
     </ShellDocente>
   );

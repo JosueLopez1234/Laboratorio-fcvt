@@ -5,11 +5,12 @@ import Image from "next/image";
 import { usePathname } from "next/navigation";
 import {
   Bell, User, House, Plus, ClipboardCheck, CalendarCheck, LogIn, Wrench, Package, Menu,
-  ClipboardList, Cog, Boxes, Handshake, ClipboardClock,
+  ClipboardList, Cog, Boxes, Handshake, ClipboardClock, Users,
   type LucideIcon,
 } from "lucide-react";
 import BotonCampana from "@/components/notificaciones/Botoncampana";
 import BotonPerfil from "@/components/Perfil/BotonPerfil";
+import { useAuth } from "@/lib/perfil/auth";
 
 export type ItemMenu = { href: string; t: string; i: LucideIcon };
 
@@ -20,8 +21,6 @@ const MENU: ItemMenu[] = [
   { href: "/docente/stock",          t: "Solicitar material",   i: Package },
 ];
 
-/* Mismo marco del dashboard (sidebar en escritorio, header + bottom nav en móvil).
-   Las páginas del docente solo ponen su contenido como children. */
 /* Menú del estudiante */
 export const MENU_ESTUDIANTE: ItemMenu[] = [
   { href: "/estudiante/acta", t: "Acta de compromiso", i: ClipboardCheck },
@@ -39,6 +38,9 @@ export const MENU_TECNICO: ItemMenu[] = [
   { href: "/tecnico/accesos", t: "Accesos", i: ClipboardClock },
 ];
 
+const ITEM_USUARIOS: ItemMenu = { href: "/admin/usuarios", t: "Usuarios", i: Users };
+export const MENU_ADMIN: ItemMenu[] = [...MENU_TECNICO, ITEM_USUARIOS];
+
 /* Sin `menu` usa el del docente. Para otro rol, pásale su propio menú.
    En móvil, con menú propio, la barra de abajo muestra Inicio + los 2 primeros ítems. */
 export default function ShellDocente({
@@ -46,6 +48,12 @@ export default function ShellDocente({
 }: { children: React.ReactNode; menu?: ItemMenu[] }) {
   const [colapsado, setColapsado] = useState(false);
   const pathname = usePathname();
+  const { perfil } = useAuth();
+
+  // El admin ve "Usuarios" en todas las pantallas del técnico
+  const conUsuarios = perfil?.rol === "admin" && (menu === MENU_TECNICO || menu === MENU_ADMIN);
+  const menuLateral = conUsuarios ? MENU_ADMIN : menu;
+
   const esActivo = (href: string) =>
     href === "/" ? pathname === "/" : pathname.startsWith(href);
 
@@ -74,7 +82,7 @@ export default function ShellDocente({
         </button>
         <p className="dd-sidebar__hint">¿Qué necesitas hacer?</p>
         <nav className="dd-nav">
-          {[{ href: "/", t: "Dashboard", i: House }, ...menu].map(({ href, t, i: Icon }) => (
+          {[{ href: "/", t: "Dashboard", i: House }, ...menuLateral].map(({ href, t, i: Icon }) => (
             <Link
               key={href}
               href={href}
@@ -107,7 +115,7 @@ export default function ShellDocente({
             <Link href="/docente/reservas" aria-current={esActivo("/docente/reservas") ? "page" : undefined} aria-label="Mis reservas"><ClipboardCheck /></Link>
           </>
         ) : (
-          [{ href: "/", t: "Inicio", i: House }, ...menu.slice(0, 2)].map(({ href, t, i: Icon }) => (
+          [{ href: "/", t: "Inicio", i: House }, ...menu.slice(0, 2), ...(conUsuarios ? [ITEM_USUARIOS] : [])].map(({ href, t, i: Icon }) => (
             <Link key={href} href={href} aria-label={t} aria-current={esActivo(href) ? "page" : undefined}>
               <Icon />
             </Link>

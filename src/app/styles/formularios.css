@@ -314,3 +314,11 @@
   cursor: pointer;
 }
 .ss-check input { width: 18px; height: 18px; margin-top: 1px; accent-color: var(--dd-blue); flex-shrink: 0; }
+
+@media (min-width: 1024px) {
+  .ss-card { max-width: 1200px; }
+}
+
+/* el formulario de préstamos no va dentro de un fieldset: mismo estilo de campos */
+.ss-card .input { border-color: var(--dd-neutral); }
+.ss-card .input:focus { outline-color: var(--dd-blue); }

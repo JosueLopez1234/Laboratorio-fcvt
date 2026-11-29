@@ -8,6 +8,7 @@ import {
   cargarSolicitudes, responderReserva, mensajeError, fechaLarga,
   type SolicitudTec,
 } from "@/lib/servicios/reservas";
+import { cargarMaterialTec, responderMaterial, type MaterialTec } from "@/lib/servicios/material";
 import DetalleModal from "@/components/DetalleModal";
 import { contarPendientes } from "@/lib/notificaciones/pendientes";
 
@@ -28,6 +29,10 @@ const FILTROS: { id: Filtro; t: string }[] = [
   { id: "rechazado", t: "Rechazadas" },
 ];
 
+/* El material usa aprobada/rechazada; se unifica para compartir filtros */
+const estadoMat = (e: MaterialTec["estado"]): Estado =>
+  e === "aprobada" ? "aprobado" : e === "rechazada" ? "rechazado" : "pendiente";
+
 function Tarjeta({
   s, ocupado, onCambiar,
 }: { s: SolicitudTec; ocupado: boolean; onCambiar: (id: string, e: "aprobada" | "rechazada") => void }) {
@@ -44,10 +49,11 @@ function Tarjeta({
         <span className="dd-badge">{e.i}{e.t}</span>
       </div>
       <p className="tt-meta">
-      {s.tipo === "especial" ? "Solicitud especial de " : "Solicitado por "}{s.docente} ({s.rol === "estudiante" ? "Estudiante" : "Docente"})
+        {s.tipo === "especial" ? "Solicitud especial de " : s.tipo === "examen" ? "Examen solicitado por " : "Solicitado por "}
+        {s.docente} ({s.rol === "estudiante" ? "Estudiante" : "Docente"})
       </p>
       {s.tipo === "especial" && s.motivoEspecial && (
-      <p className="tt-meta"><strong>Motivo:</strong> {s.motivoEspecial}</p>
+        <p className="tt-meta"><strong>Motivo:</strong> {s.motivoEspecial}</p>
       )}
       {s.estado === "rechazado" && s.motivo && <p className="tt-meta">Motivo del rechazo: {s.motivo}</p>}
       <div className="dd-card__actions">
@@ -71,13 +77,75 @@ function Tarjeta({
           titulo={`Laboratorio ${s.lab}`}
           onClose={() => setAbierto(false)}
           filas={[
-            ["Solicitante", `${s.docente} (Docente)`],
+            ["Solicitante", `${s.docente} (${s.rol === "estudiante" ? "Estudiante" : "Docente"})`],
+            ["Tipo", s.tipo === "especial" ? "Especial (estudiante)" : s.tipo === "examen" ? "Examen (docente)" : "Clase (docente)"],
             ["Laboratorio", `Laboratorio ${s.lab}`],
             ["Fecha", fechaLarga(s.fecha)],
             ["Horario", `${s.inicio} - ${s.fin}`],
-            ["Estudiantes", String(s.est)],
+            ["Personas", String(s.est)],
             ["Estado", e.t],
+            ...(s.motivoEspecial ? [["Motivo especial", s.motivoEspecial] as [string, string]] : []),
             ...(s.motivo ? [["Motivo del rechazo", s.motivo] as [string, string]] : []),
+          ]}
+        />
+      )}
+    </article>
+  );
+}
+
+function TarjetaMaterial({
+  m, ocupado, onCambiar,
+}: { m: MaterialTec; ocupado: boolean; onCambiar: (id: string, e: "aprobada" | "rechazada") => void }) {
+  const [abierto, setAbierto] = useState(false);
+  const est = estadoMat(m.estado);
+  const e = etiqueta(est);
+  const unidades = m.items.reduce((n, i) => n + i.cantidad, 0);
+  return (
+    <article className="dd-card" data-estado={est}>
+      <div className="dd-card__top">
+        <span className="dd-card__avatar"><Package size={20} /></span>
+        <div className="dd-card__info">
+          <h3 className="dd-card__name">Material para el Laboratorio {m.lab}</h3>
+          <p className="dd-card__place">{unidades} {unidades === 1 ? "unidad" : "unidades"}, {m.carrera}, {m.periodo}</p>
+        </div>
+        <span className="dd-badge">{e.i}{e.t}</span>
+      </div>
+      <ul className="tt-meta" style={{ listStyle: "none", padding: 0 }}>
+        {m.items.map((i) => <li key={i.material}>× {i.cantidad} {i.material}</li>)}
+      </ul>
+      {m.justificacion && <p className="tt-meta">Justificación: {m.justificacion}</p>}
+      <p className="tt-meta">Pedido el {m.fecha} por {m.docente} (Docente)</p>
+      {est === "rechazado" && m.motivo && <p className="tt-meta">Motivo del rechazo: {m.motivo}</p>}
+      <div className="dd-card__actions">
+        <button type="button" className="dd-btn dd-btn--ghost" onClick={() => setAbierto(true)}>
+          <Eye /> Ver detalles
+        </button>
+        {est === "pendiente" && (
+          <div className="tt-btns">
+            <button className="dd-btn dd-btn--danger" disabled={ocupado} onClick={() => onCambiar(m.id, "rechazada")}>
+              <X /> Rechazar
+            </button>
+            <button className="dd-btn dd-btn--primary" disabled={ocupado} onClick={() => onCambiar(m.id, "aprobada")}>
+              <Check /> Aprobar
+            </button>
+          </div>
+        )}
+      </div>
+
+      {abierto && (
+        <DetalleModal
+          titulo={`Material · Laboratorio ${m.lab}`}
+          onClose={() => setAbierto(false)}
+          filas={[
+            ["Solicitante", `${m.docente} (Docente)`],
+            ["Laboratorio", `Laboratorio ${m.lab}`],
+            ["Carrera", m.carrera],
+            ["Período", m.periodo],
+            ["Fecha", m.fecha],
+            ["Materiales", m.items.map((i) => `${i.cantidad} × ${i.material}`).join(", ") || "—"],
+            ["Justificación", m.justificacion ?? "Sin especificar"],
+            ["Estado", e.t],
+            ...(m.motivo ? [["Motivo del rechazo", m.motivo] as [string, string]] : []),
           ]}
         />
       )}
@@ -87,21 +155,27 @@ function Tarjeta({
 
 export default function DashboardTecnico() {
   const [items, setItems] = useState<SolicitudTec[]>([]);
+  const [material, setMaterial] = useState<MaterialTec[]>([]);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState("");
   const [ocupado, setOcupado] = useState<string | null>(null);
   const [filtro, setFiltro] = useState<Filtro>("todas");
-  const [extra, setExtra] = useState({ material: 0, fallas: 0 });
+  const [fallas, setFallas] = useState(0);
+
+  const cargarTodo = () =>
+    Promise.all([cargarSolicitudes(), cargarMaterialTec(), contarPendientes()])
+      .then(([s, m, c]) => { setItems(s); setMaterial(m); setFallas(c.fallas); })
+      .catch((e) => setError(mensajeError(e)));
 
   useEffect(() => {
-    cargarSolicitudes()
-      .then(setItems)
-      .catch((e) => setError(mensajeError(e)))
-      .finally(() => setCargando(false));
-  }, []);
-
-  useEffect(() => {
-    contarPendientes().then(setExtra).catch(() => {});
+    cargarTodo().finally(() => setCargando(false));
+    const t = setInterval(() => { void cargarTodo(); }, 30000);
+    const alVolver = () => { if (document.visibilityState === "visible") void cargarTodo(); };
+    document.addEventListener("visibilitychange", alVolver);
+    return () => {
+      clearInterval(t);
+      document.removeEventListener("visibilitychange", alVolver);
+    };
   }, []);
 
   const cambiar = async (id: string, estado: "aprobada" | "rechazada") => {
@@ -118,16 +192,34 @@ export default function DashboardTecnico() {
     }
   };
 
-  const contar = (f: Filtro) => (f === "todas" ? items.length : items.filter((i) => i.estado === f).length);
+  const cambiarMaterial = async (id: string, estado: "aprobada" | "rechazada") => {
+    setError(""); setOcupado(id);
+    try {
+      await responderMaterial(id, estado);
+      setMaterial((xs) => xs.map((x) => (x.id === id ? { ...x, estado } : x)));
+    } catch (e) {
+      setError(mensajeError(e));
+    } finally {
+      setOcupado(null);
+    }
+  };
+
+  const matVisibles = (f: Filtro) => (f === "todas" ? material : material.filter((m) => estadoMat(m.estado) === f));
+  const contar = (f: Filtro) =>
+    (f === "todas" ? items.length : items.filter((i) => i.estado === f).length) + matVisibles(f).length;
   const visibles = filtro === "todas" ? items : items.filter((i) => i.estado === filtro);
-  const pendientes = items.filter((i) => i.estado === "pendiente").length;
+  const visiblesMat = matVisibles(filtro);
+
+  const pendLab = items.filter((i) => i.estado === "pendiente").length;
+  const pendMat = material.filter((m) => m.estado === "pendiente").length;
 
   const resumen = [
-    { t: "Laboratorios", n: pendientes, icono: <Monitor size={20} /> },
-    { t: "Material", n: extra.material, icono: <Package size={20} /> },
-    { t: "Fallas", n: extra.fallas, icono: <Wrench size={20} /> },
+    { t: "Laboratorios", n: pendLab, icono: <Monitor size={20} /> },
+    { t: "Material", n: pendMat, icono: <Package size={20} /> },
+    { t: "Fallas", n: fallas, icono: <Wrench size={20} /> },
   ];
-  const porAtender = pendientes + extra.material + extra.fallas;
+  const porAtender = pendLab + pendMat + fallas;
+  const hayAlgo = visibles.length + visiblesMat.length > 0;
 
   return (
     <ShellDocente menu={MENU_TECNICO}>
@@ -188,12 +280,12 @@ export default function DashboardTecnico() {
 
         {cargando ? (
           <p className="dd-section-sub" style={{ marginTop: 14 }}>Cargando solicitudes…</p>
-        ) : visibles.length === 0 ? (
+        ) : !hayAlgo ? (
           <div className="dd-empty" role="status">
             <span className="dd-empty__icon"><ClipboardCheck size={28} /></span>
             <p className="dd-empty__title">No hay solicitudes</p>
             <p className="dd-empty__text">
-              {items.length > 0
+              {items.length + material.length > 0
                 ? "No hay solicitudes con este estado."
                 : "Cuando un docente o estudiante envíe algo, aparecerá aquí."}
             </p>
@@ -201,7 +293,10 @@ export default function DashboardTecnico() {
         ) : (
           <div className="dd-list">
             {visibles.map((s) => (
-              <Tarjeta key={s.id} s={s} ocupado={ocupado === s.id} onCambiar={cambiar} />
+              <Tarjeta key={`l-${s.id}`} s={s} ocupado={ocupado === s.id} onCambiar={cambiar} />
+            ))}
+            {visiblesMat.map((m) => (
+              <TarjetaMaterial key={`m-${m.id}`} m={m} ocupado={ocupado === m.id} onCambiar={cambiarMaterial} />
             ))}
           </div>
         )}

@@ -66,3 +66,24 @@ export async function responderMaterial(id: string, estado: "aprobada" | "rechaz
   if (error) throw error;
   if (!data?.length) throw new Error("No se pudo actualizar la solicitud.");
 }
+
+/* ---------- Docente: sus propias solicitudes ---------- */
+export async function cargarMisMateriales(): Promise<MaterialTec[]> {
+  const { data, error } = await supabase
+    .from("solicitudes_material")
+    .select("id, laboratorio_id, periodo, carrera, items, justificacion, estado, motivo_rechazo, creado_en")
+    .order("creado_en", { ascending: false });
+  if (error) throw error;
+  return ((data ?? []) as unknown as Omit<Fila, "perfiles">[]).map((f) => ({
+    id: f.id,
+    docente: "Tú",
+    lab: f.laboratorio_id,
+    periodo: f.periodo,
+    carrera: f.carrera,
+    items: f.items ?? [],
+    justificacion: f.justificacion ?? undefined,
+    fecha: new Date(f.creado_en).toLocaleDateString("es-EC"),
+    estado: f.estado,
+    motivo: f.motivo_rechazo ?? undefined,
+  }));
+}

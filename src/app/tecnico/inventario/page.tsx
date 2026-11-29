@@ -93,6 +93,7 @@ async function cargarBienesInformatica(): Promise<Bien[]> {
       .from("bienes_inventario")
       .select("id, clave_origen, hoja, item, cantidad, detalle, marca, serie, codigo, custodio_anterior, observacion_1, observacion_2, custodio, ubicacion, grupo")
       .eq("hoja", "INFORMATICA")
+      .eq("en_laboratorio", true)
       .order("fila_excel", { ascending: true })
       .range(desde, desde + POR_PAGINA - 1);
     if (error) throw error;

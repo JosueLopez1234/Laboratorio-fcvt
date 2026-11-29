@@ -25,6 +25,7 @@ type Estado = { rol: Rol; items: Notif[] };
 
 const COLUMNAS = "id, titulo, mensaje, href, etiqueta_href, leida, creado_en";
 const MAX = 50;
+const CADA_MS = 30000;
 const INICIAL: Estado = { rol: "Docente", items: [] };
 
 const aNotif = (f: Fila): Notif => ({
@@ -40,8 +41,9 @@ const aNotif = (f: Fila): Notif => ({
 const aRol = (r?: string): Rol =>
   r === "estudiante" ? "Estudiante" : r === "tecnico" || r === "admin" ? "Técnico" : "Docente";
 
-/* ---------- Almacén compartido: una sola carga y una sola conexión en tiempo real
-   para todos los componentes (botón de la campana, página de avisos, etc.) ---------- */
+const esLocal = (id: string) => id.startsWith("local-");
+
+/* ---------- Almacén compartido ---------- */
 let estado: Estado = INICIAL;
 const oyentes = new Set<() => void>();
 const poner = (p: Partial<Estado>) => {
@@ -51,46 +53,61 @@ const poner = (p: Partial<Estado>) => {
 
 let canal: RealtimeChannel | null = null;
 let uidActual = "";
-let cargando = false;
+let conectando = false;
 let escuchandoAuth = false;
+let temporizador: ReturnType<typeof setInterval> | null = null;
 
-async function cargar() {
-  if (cargando) return;
-  cargando = true;
+/* Trae la lista desde la base y la mezcla con las alertas locales de prueba */
+async function refrescarLista() {
+  if (!uidActual) return;
+  const { data, error } = await supabase
+    .from("notificaciones")
+    .select(COLUMNAS)
+    .order("creado_en", { ascending: false })
+    .limit(MAX);
+  if (error || !data) return;
+  const locales = estado.items.filter((n) => esLocal(n.id));
+  poner({ items: [...locales, ...(data as Fila[]).map(aNotif)] });
+}
+
+async function conectar() {
+  if (conectando) return;
+  conectando = true;
   try {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return;
-    if (canal && uidActual === user.id) return; // ya está conectado con este usuario
 
-    const [{ data: perfil }, { data }] = await Promise.all([
-      supabase.from("perfiles").select("rol").eq("id", user.id).single(),
-      supabase.from("notificaciones").select(COLUMNAS)
-        .order("creado_en", { ascending: false }).limit(MAX),
-    ]);
-    poner({ rol: aRol(perfil?.rol), items: ((data ?? []) as Fila[]).map(aNotif) });
+    // Mismo usuario y ya conectado: solo se actualiza la lista
+    if (canal && uidActual === user.id) {
+      await refrescarLista();
+      return;
+    }
 
-    // CORRECCIÓN: Si ya existe un canal previo, lo removemos correctamente
     if (canal) {
       await supabase.removeChannel(canal);
       canal = null;
     }
-
     uidActual = user.id;
-    
-    // Creamos el canal y configuramos los listeners ANTES de llamar a .subscribe()
-    const nuevoCanal = supabase
+
+    const { data: perfil } = await supabase
+      .from("perfiles").select("rol").eq("id", user.id).single();
+    poner({ rol: aRol(perfil?.rol) });
+    await refrescarLista();
+
+    canal = supabase
       .channel(`notificaciones-${user.id}`)
       .on(
         "postgres_changes",
         { event: "INSERT", schema: "public", table: "notificaciones", filter: `usuario_id=eq.${user.id}` },
-        (p) => poner({ items: [aNotif(p.new as Fila), ...estado.items].slice(0, MAX) }),
-      );
-
-    canal = nuevoCanal;
-    canal.subscribe();
-    
+        (p) => {
+          const nueva = aNotif(p.new as Fila);
+          if (estado.items.some((n) => n.id === nueva.id)) return;
+          poner({ items: [nueva, ...estado.items].slice(0, MAX + 10) });
+        },
+      )
+      .subscribe();
   } finally {
-    cargando = false;
+    conectando = false;
   }
 }
 
@@ -103,26 +120,46 @@ async function limpiar() {
   poner({ ...INICIAL });
 }
 
+const alVolver = () => {
+  if (document.visibilityState === "visible") void conectar();
+};
+
 function asegurar() {
   if (!escuchandoAuth) {
     escuchandoAuth = true;
     supabase.auth.onAuthStateChange((evento) => {
-      if (evento === "SIGNED_OUT") limpiar();
-      else if (evento === "SIGNED_IN") setTimeout(() => void cargar(), 0);
+      if (evento === "SIGNED_OUT") void limpiar();
+      else if (evento === "SIGNED_IN") setTimeout(() => void conectar(), 0);
     });
   }
-  void cargar();
+  void conectar();
+}
+
+function iniciarRefresco() {
+  if (temporizador) return;
+  temporizador = setInterval(() => void conectar(), CADA_MS);
+  document.addEventListener("visibilitychange", alVolver);
+  window.addEventListener("focus", alVolver);
+}
+
+function detenerRefresco() {
+  if (temporizador) clearInterval(temporizador);
+  temporizador = null;
+  document.removeEventListener("visibilitychange", alVolver);
+  window.removeEventListener("focus", alVolver);
 }
 
 const suscribir = (f: () => void) => {
   oyentes.add(f);
   asegurar();
-  return () => { oyentes.delete(f); };
+  iniciarRefresco();
+  return () => {
+    oyentes.delete(f);
+    if (oyentes.size === 0) detenerRefresco();
+  };
 };
 
 /* ---------- Acciones ---------- */
-const esLocal = (id: string) => id.startsWith("local-");
-
 async function marcarLeida(id: string) {
   poner({ items: estado.items.map((n) => (n.id === id ? { ...n, leida: true } : n)) });
   if (!esLocal(id)) await supabase.from("notificaciones").update({ leida: true }).eq("id", id);
@@ -133,7 +170,7 @@ async function marcarTodas() {
   await supabase.from("notificaciones").update({ leida: true }).eq("leida", false);
 }
 
-/* Solo para la "alerta de prueba" de la página: se agrega en pantalla, no en la base de datos. */
+/* Solo para la "alerta de prueba": se agrega en pantalla, no en la base de datos. */
 function agregar(n: Omit<Notif, "id" | "leida" | "fecha">) {
   poner({
     items: [

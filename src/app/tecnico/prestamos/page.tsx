@@ -1,13 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Monitor, Package, Check, X, Clock, Plus, ClipboardCheck } from "lucide-react";
+import { Monitor, Package, Check, X, Clock, Plus, ClipboardCheck, Barcode } from "lucide-react";
 import ShellDocente, { MENU_TECNICO } from "@/components/docente/ShellDocente";
 import { LABS } from "@/lib/types/datos";
 import { cargarHorarios, type Bloque } from "@/lib/types/horarios";
 import { mensajeError, fechaLarga, cargarOcupacionFecha, type OcupacionDia } from "@/lib/servicios/reservas";
 import {
-  cargarPrestamos, crearPrestamo, cerrarPrestamo, type Prestamo, type EstadoPrestamo,
+  cargarPrestamos, crearPrestamo, cerrarPrestamo, buscarPerfilPorCorreo,
+  buscarBienPorCodigo, normalizarCodigos, CORREO_OK,
+  type Prestamo, type EstadoPrestamo, type PerfilBasico, type BienBasico,
 } from "@/lib/servicios/prestamos";
 
 type Filtro = "todos" | EstadoPrestamo;
@@ -27,6 +29,10 @@ const BADGE: Record<EstadoPrestamo, { t: string; i: React.ReactNode }> = {
   cancelado: { t: "Cancelado", i: <X size={12} /> },
 };
 
+const NOMBRE_ROL: Record<string, string> = {
+  estudiante: "Estudiante", docente: "Docente", tecnico: "Técnico", admin: "Administrador",
+};
+
 const MSG_FINDE = "La ULEAM no atiende sábados ni domingos. Elige un día de lunes a viernes.";
 
 const hoyISO = () => {
@@ -44,14 +50,14 @@ const esFinDeSemana = (iso: string) => {
 };
 
 type Datos = {
-  solicitante: string; institucion: string; contacto: string;
+  solicitante: string; institucion: string; contacto: string; correo: string;
   tipo: "laboratorio" | "equipos"; lab: string; detalle: string;
   fecha: string; inicio: string; fin: string; motivo: string;
 };
 type Errores = Partial<Record<keyof Datos, string>>;
 
 const inicial = (): Datos => ({
-  solicitante: "", institucion: "", contacto: "", tipo: "laboratorio", lab: "",
+  solicitante: "", institucion: "", contacto: "", correo: "", tipo: "laboratorio", lab: "",
   detalle: "", fecha: hoyISO(), inicio: "", fin: "", motivo: "",
 });
 
@@ -71,6 +77,7 @@ function validar(d: Datos): Errores {
   const e: Errores = {};
   if (!d.solicitante.trim()) e.solicitante = "Escribe el nombre de quien recibe.";
   if (!d.institucion.trim()) e.institucion = "Indica la institución o entidad.";
+  if (d.correo.trim() && !CORREO_OK.test(d.correo.trim())) e.correo = "Escribe un correo válido.";
   if (!d.fecha) e.fecha = "Indica la fecha.";
   else if (d.fecha < hoyISO()) e.fecha = "La fecha no puede ser anterior a hoy.";
   else if (d.tipo === "laboratorio" && esFinDeSemana(d.fecha)) e.fecha = MSG_FINDE;
@@ -99,6 +106,10 @@ export default function Prestamos() {
   const [obs, setObs] = useState("");
   const [horarios, setHorarios] = useState<Record<string, Bloque[][]>>({});
   const [ocupados, setOcupados] = useState<OcupacionDia[]>([]);
+  const [vinculo, setVinculo] = useState<PerfilBasico | null>(null);
+  const [codigos, setCodigos] = useState<string[]>([]);
+  const [codigoTxt, setCodigoTxt] = useState("");
+  const [infoBienes, setInfoBienes] = useState<Record<string, BienBasico | null>>({});
 
   const recargar = () =>
     cargarPrestamos().then(setItems).catch((e) => setError(mensajeError(e)));
@@ -118,6 +129,30 @@ export default function Prestamos() {
     }
     cargarOcupacionFecha(datos.fecha).then(setOcupados).catch(() => setOcupados([]));
   }, [datos.fecha, formAbierto, items]);
+
+  // Si el correo escrito pertenece a un usuario de la app, se muestra el vínculo
+  useEffect(() => {
+    const c = datos.correo.trim().toLowerCase();
+    if (!CORREO_OK.test(c)) {
+      setVinculo(null);
+      return;
+    }
+    let vigente = true;
+    const t = setTimeout(() => {
+      buscarPerfilPorCorreo(c)
+        .then((p) => {
+          if (!vigente) return;
+          setVinculo(p);
+          // si "Quién recibe" está vacío, se completa con el nombre del usuario
+          if (p && p.nombre) setDatos((d) => (d.solicitante.trim() ? d : { ...d, solicitante: p.nombre }));
+        })
+        .catch(() => { if (vigente) setVinculo(null); });
+    }, 400);
+    return () => {
+      vigente = false;
+      clearTimeout(t);
+    };
+  }, [datos.correo]);
 
   const finde = esFinDeSemana(datos.fecha);
   const hayRango = !!(datos.inicio && datos.fin && datos.fin > datos.inicio);
@@ -149,6 +184,24 @@ export default function Prestamos() {
     "aria-describedby": errores[k] ? `${k}-err` : undefined,
   });
 
+  const limpiarCodigos = () => {
+    setCodigos([]);
+    setCodigoTxt("");
+    setInfoBienes({});
+  };
+
+  const agregarCodigo = async (crudo: string) => {
+    const nuevos = normalizarCodigos(crudo.split(/[,\n;]+/)).filter((c) => !codigos.includes(c));
+    if (!nuevos.length) { setCodigoTxt(""); return; }
+    setCodigos((cs) => [...cs, ...nuevos]);
+    setCodigoTxt("");
+    for (const c of nuevos) {
+      const bien = await buscarBienPorCodigo(c).catch(() => null);
+      setInfoBienes((m) => ({ ...m, [c]: bien }));
+    }
+  };
+  const quitarCodigo = (c: string) => setCodigos((cs) => cs.filter((x) => x !== c));
+
   const guardar = async (e: React.FormEvent) => {
     e.preventDefault();
     const er = validar(datos);
@@ -159,8 +212,10 @@ export default function Prestamos() {
     setGuardando(true);
     setError("");
     try {
-      await crearPrestamo(datos);
+      await crearPrestamo({ ...datos, bienesCodigos: codigos });
       setDatos(inicial());
+      limpiarCodigos();
+      setVinculo(null);
       setFormAbierto(false);
       await recargar();
     } catch (err) {
@@ -213,10 +268,28 @@ export default function Prestamos() {
               </Grupo>
             </div>
 
-            <Grupo id="contacto" label="Contacto (opcional)">
-              <input className="input" id="contacto" value={datos.contacto}
-                onChange={set("contacto")} placeholder="Teléfono o correo" />
-            </Grupo>
+            <div className="ss-row">
+              <Grupo id="correo" label="Correo (opcional)" error={errores.correo}>
+                <input className="input" type="email" inputMode="email" autoComplete="off"
+                  {...attrs("correo")} value={datos.correo} onChange={set("correo")}
+                  placeholder="nombre@correo.com" />
+                {vinculo && (
+                  <p className="dd-section-sub" style={{ marginTop: 6, color: "var(--dd-ok-fg)" }} role="status">
+                    Cuenta vinculada: {vinculo.nombre || "usuario"} ({NOMBRE_ROL[vinculo.rol] ?? vinculo.rol}).
+                    Recibirá avisos de este préstamo.
+                  </p>
+                )}
+                {!vinculo && CORREO_OK.test(datos.correo.trim()) && (
+                  <p className="dd-section-sub" style={{ marginTop: 6 }}>
+                    Ese correo no tiene cuenta en la app. Se guardará solo como dato de contacto.
+                  </p>
+                )}
+              </Grupo>
+              <Grupo id="contacto" label="Teléfono / otro contacto (opcional)">
+                <input className="input" id="contacto" value={datos.contacto}
+                  onChange={set("contacto")} placeholder="Ej: 0991234567" />
+              </Grupo>
+            </div>
 
             <div className="ss-group" role="radiogroup" aria-labelledby="tipo-label">
               <span id="tipo-label" className="ss-label">¿Qué se presta?</span>
@@ -311,6 +384,44 @@ export default function Prestamos() {
                 placeholder={datos.tipo === "equipos" ? "Ej: 1 proyector, 2 cables HDMI" : "Ej: Capacitación para 30 personas"} />
             </Grupo>
 
+            {datos.tipo === "equipos" && (
+              <div className="ss-group">
+                <label htmlFor="codigo-bien" className="ss-label">Códigos de los bienes (opcional)</label>
+                <input
+                  id="codigo-bien" className="input" value={codigoTxt}
+                  onChange={(e) => setCodigoTxt(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === ",") { e.preventDefault(); agregarCodigo(codigoTxt); }
+                  }}
+                  onBlur={() => codigoTxt.trim() && agregarCodigo(codigoTxt)}
+                  placeholder="Escribe el código y pulsa Enter"
+                />
+                {codigos.length > 0 && (
+                  <ul style={{ display: "grid", gap: 6, marginTop: 8, padding: 0, listStyle: "none" }}>
+                    {codigos.map((c) => {
+                      const b = infoBienes[c];
+                      return (
+                        <li key={c} className="tt-meta" style={{ display: "flex", alignItems: "center", gap: 8, margin: 0 }}>
+                          <Barcode size={14} />
+                          <span>
+                            <strong>{c}</strong>
+                            {b === undefined
+                              ? " · buscando…"
+                              : b
+                                ? ` · ${b.detalle}${b.marca ? ` (${b.marca})` : ""}`
+                                : " · no está en el inventario"}
+                          </span>
+                          <button type="button" className="ss-link" onClick={() => quitarCodigo(c)} aria-label={`Quitar ${c}`}>
+                            Quitar
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </div>
+            )}
+
             <Grupo id="motivo" label="Motivo (opcional)">
               <input className="input" id="motivo" value={datos.motivo} onChange={set("motivo")}
                 placeholder="Ej: Convenio de vinculación" />
@@ -320,7 +431,9 @@ export default function Prestamos() {
 
             <div className="ss-actions">
               <button type="button" className="ss-btn ss-btn--danger"
-                onClick={() => { setFormAbierto(false); setErrores({}); }}>Cancelar</button>
+                onClick={() => { setFormAbierto(false); setErrores({}); setVinculo(null); limpiarCodigos(); }}>
+                Cancelar
+              </button>
               <div className="ss-actions__nav">
                 <button type="submit" className="ss-btn ss-btn--primary" disabled={guardando}>
                   <Check size={16} /> {guardando ? "Guardando…" : "Registrar préstamo"}
@@ -376,7 +489,16 @@ export default function Prestamos() {
                     {p.inicio && p.fin ? `, ${p.inicio} - ${p.fin}` : ""}
                     {p.contacto ? ` · Contacto: ${p.contacto}` : ""}
                   </p>
+                  {p.correo && (
+                    <p className="tt-meta">
+                      <strong>Correo:</strong> {p.correo}
+                      {p.solicitanteId ? " · Cuenta vinculada (recibe avisos)" : ""}
+                    </p>
+                  )}
                   {p.detalle && <p className="tt-meta"><strong>Detalle:</strong> {p.detalle}</p>}
+                  {p.bienesCodigos.length > 0 && (
+                    <p className="tt-meta"><strong>Códigos:</strong> {p.bienesCodigos.join(", ")}</p>
+                  )}
                   {p.motivo && <p className="tt-meta"><strong>Motivo:</strong> {p.motivo}</p>}
                   {p.obsDevolucion && <p className="tt-meta"><strong>Al cerrar:</strong> {p.obsDevolucion}</p>}
 
