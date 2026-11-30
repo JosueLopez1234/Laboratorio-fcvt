@@ -1,36 +1,88 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Laboratorios FCVT · ULEAM
 
-## Getting Started
+App de la Facultad de Ciencias de la Vida y Tecnología (ULEAM) para gestionar los laboratorios 103, 201, 202, 203, 204 y 206: reservas, registro de acceso, fallas y mantenimiento, material, actas de compromiso, préstamos externos e inventario.
 
-First, run the development server:
+Roles: **estudiante**, **docente**, **técnico** y **admin**.
+
+## Tecnologías
+
+- Next.js 16 (App Router, `output: "export"`), React 19, TypeScript
+- Tailwind CSS 4 y CSS propio (`src/app/styles/`)
+- Supabase (Auth, Postgres con RLS, Storage, notificaciones)
+- Capacitor 8 para Android (notificaciones locales y push)
+
+## Requisitos
+
+- Node.js 20 o superior
+- Android Studio (para generar el APK)
+- Un proyecto de Supabase
+
+## Instalación
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+git clone https://github.com/JosueLopez1234/Laboratorio-fcvt.git
+cd Laboratorio-fcvt
+npm install
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Variables de entorno
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Crea `.env.local` en la raíz (no se sube a Git):
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```
+NEXT_PUBLIC_SUPABASE_URL=https://TU-PROYECTO.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=tu_clave_anon
+```
 
-## Learn More
+## Base de datos
 
-To learn more about Next.js, take a look at the following resources:
+1. En Supabase abre **SQL Editor** y ejecuta completo el esquema inicial.
+2. Aplica después los cambios posteriores (tipo de reserva, préstamos, accesos, firmas).
+3. Crea tu primer usuario y vuélvelo administrador:
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```sql
+update public.perfiles set rol = 'admin'
+where id = (select id from auth.users where email = 'tu_correo@uleam.edu.ec');
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Desarrollo
 
-## Deploy on Vercel
+```bash
+npm run dev      # http://localhost:3000
+npm run lint
+npm run build
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Generar la app Android
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```bash
+npm run build:app    # next build + cap sync android
+npm run android      # abre Android Studio
+```
+
+Para las notificaciones push coloca `google-services.json` en `android/app/`.
+
+### APK firmado (release)
+
+1. En Android Studio: **Build > Generate Signed App Bundle / APK > APK**.
+2. Crea o elige tu llave (`.jks`) y variante **release**.
+3. El archivo queda en `android/app/release/app-release.apk`.
+
+Antes de cada entrega sube `versionCode` y `versionName` en `android/app/build.gradle`.
+
+**Importante:** guarda la llave `.jks` y sus contraseñas fuera del repositorio y haz copia. Sin ella no se puede actualizar la app instalada.
+
+## Estructura
+
+```
+src/
+  app/          rutas: docente, estudiante, tecnico, admin, login
+  components/   formularios, dashboards, shell, modales
+  lib/          servicios (Supabase), perfil, notificaciones, tipos
+android/        proyecto Capacitor
+```
+
+## Autor
+
+Eduardo Josué López López · Tecnología de la Información, ULEAM
+Tutora: Ing. Viviana Katiuska García Macías
