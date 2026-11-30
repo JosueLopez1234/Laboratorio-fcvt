@@ -11,6 +11,7 @@ import {
   buscarBienPorCodigo, normalizarCodigos, CORREO_OK,
   type Prestamo, type EstadoPrestamo, type PerfilBasico, type BienBasico,
 } from "@/lib/servicios/prestamos";
+import { useConexion, mensajeSinRed } from "@/lib/servicios/conexion";
 
 type Filtro = "todos" | EstadoPrestamo;
 const FILTROS: { id: Filtro; t: string }[] = [
@@ -94,6 +95,9 @@ function validar(d: Datos): Errores {
 }
 
 export default function Prestamos() {
+  const { estado: conexion } = useConexion();
+  const sinRed = conexion !== "ok";
+
   const [items, setItems] = useState<Prestamo[]>([]);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState("");
@@ -204,6 +208,11 @@ export default function Prestamos() {
 
   const guardar = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (guardando) return;
+    if (sinRed) {
+      setError(mensajeSinRed(conexion));
+      return;
+    }
     const er = validar(datos);
     if (datos.tipo === "laboratorio" && datos.lab && estadoLab(datos.lab) === "ocupado")
       er.lab = `El Laboratorio ${datos.lab} está ocupado en ese horario.`;
@@ -227,6 +236,10 @@ export default function Prestamos() {
 
   const cerrar = async (id: string, estado: "devuelto" | "cancelado") => {
     setError("");
+    if (sinRed) {
+      setError(mensajeSinRed(conexion));
+      return;
+    }
     try {
       await cerrarPrestamo(id, estado, obs);
       setCerrando(null);
@@ -239,6 +252,8 @@ export default function Prestamos() {
 
   const contar = (f: Filtro) => (f === "todos" ? items.length : items.filter((i) => i.estado === f).length);
   const visibles = items.filter((i) => filtro === "todos" || i.estado === filtro);
+
+  const estiloSinRed = sinRed ? { opacity: 0.5, cursor: "not-allowed" } as const : undefined;
 
   return (
     <ShellDocente menu={MENU_TECNICO}>
@@ -427,7 +442,8 @@ export default function Prestamos() {
                 placeholder="Ej: Convenio de vinculación" />
             </Grupo>
 
-            {error && <p className="ss-error" role="alert">{error}</p>}
+            {sinRed && <p className="ss-error" role="status">{mensajeSinRed(conexion)}</p>}
+            {error && !sinRed && <p className="ss-error" role="alert">{error}</p>}
 
             <div className="ss-actions">
               <button type="button" className="ss-btn ss-btn--danger"
@@ -435,8 +451,11 @@ export default function Prestamos() {
                 Cancelar
               </button>
               <div className="ss-actions__nav">
-                <button type="submit" className="ss-btn ss-btn--primary" disabled={guardando}>
-                  <Check size={16} /> {guardando ? "Guardando…" : "Registrar préstamo"}
+                <button
+                  type="submit" className="ss-btn ss-btn--primary"
+                  disabled={guardando || sinRed} style={estiloSinRed}
+                >
+                  <Check size={16} /> {guardando ? "Guardando…" : sinRed ? "Sin conexión" : "Registrar préstamo"}
                 </button>
               </div>
             </div>
@@ -518,12 +537,15 @@ export default function Prestamos() {
                       <textarea id={`obs-${p.id}`} className="input" rows={2} value={obs}
                         onChange={(e) => setObs(e.target.value)}
                         placeholder="Ej: Se devolvió completo, sin daños" />
+                      {sinRed && <p className="ss-error" role="status">{mensajeSinRed(conexion)}</p>}
                       <div className="tt-btns">
                         <button className="dd-btn dd-btn--ghost" onClick={() => setCerrando(null)}>Volver</button>
-                        <button className="dd-btn dd-btn--danger" onClick={() => cerrar(p.id, "cancelado")}>
+                        <button className="dd-btn dd-btn--danger" disabled={sinRed} style={estiloSinRed}
+                          onClick={() => cerrar(p.id, "cancelado")}>
                           <X /> Cancelar préstamo
                         </button>
-                        <button className="dd-btn dd-btn--primary" onClick={() => cerrar(p.id, "devuelto")}>
+                        <button className="dd-btn dd-btn--primary" disabled={sinRed} style={estiloSinRed}
+                          onClick={() => cerrar(p.id, "devuelto")}>
                           <Check /> Marcar devuelto
                         </button>
                       </div>

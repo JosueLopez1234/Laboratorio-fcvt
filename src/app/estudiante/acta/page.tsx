@@ -8,6 +8,7 @@ import { CARRERAS, PERIODOS } from "@/lib/types/datos";
 import { crearActa } from "@/lib/servicios/actas";
 import { mensajeError } from "@/lib/servicios/reservas";
 import { subirFirma } from "@/lib/types/firmas";
+import { useConexion, mensajeSinRed } from "@/lib/servicios/conexion";
 
 const MAX_EST = 40;
 const PASOS = ["Datos", "Estudiantes", "Firma"];
@@ -61,6 +62,9 @@ function FilaResumen({ k, v }: { k: string; v: string }) {
 }
 
 export default function Acta() {
+  const { estado: conexion } = useConexion();
+  const sinRed = conexion !== "ok";
+
   const sig = useRef(6);
   const [paso, setPaso] = useState(0);
   const [datos, setDatos] = useState<Datos>({ carrera: CARRERAS[0] ?? "", fecha: hoyISO(), periodo: PERIODOS[0] ?? "" });
@@ -145,6 +149,10 @@ export default function Acta() {
   const enviar = async (e: React.FormEvent) => {
     e.preventDefault();
     if (paso !== 2 || enviando) return;
+    if (sinRed) {
+      setErrorEnvio(mensajeSinRed(conexion));
+      return;
+    }
     let ok = true;
     if (!acepto) {
       setErrAcepto("Debes aceptar el compromiso para firmar el acta.");
@@ -349,7 +357,10 @@ export default function Acta() {
             {errFirma && <p className="ss-error" role="alert">{errFirma}</p>}
           </fieldset>
 
-          {errorEnvio && <p className="ss-error" role="alert">{errorEnvio}</p>}
+          {paso === 2 && sinRed && (
+            <p className="ss-error" role="status">{mensajeSinRed(conexion)}</p>
+          )}
+          {errorEnvio && !(paso === 2 && sinRed) && <p className="ss-error" role="alert">{errorEnvio}</p>}
 
           <div className="ss-actions">
             <Link href="/" className="ss-btn ss-btn--danger">Cancelar</Link>
@@ -364,8 +375,13 @@ export default function Acta() {
                   Siguiente <ArrowRight size={16} />
                 </button>
               ) : (
-                <button type="submit" className="ss-btn ss-btn--primary" disabled={enviando}>
-                  <Send size={16} /> {enviando ? "Guardando…" : "Firmar acta"}
+                <button
+                  type="submit"
+                  className="ss-btn ss-btn--primary"
+                  disabled={enviando || sinRed}
+                  style={sinRed ? { opacity: 0.5, cursor: "not-allowed" } : undefined}
+                >
+                  <Send size={16} /> {enviando ? "Guardando…" : sinRed ? "Sin conexión" : "Firmar acta"}
                 </button>
               )}
             </div>

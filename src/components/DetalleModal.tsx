@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 
@@ -11,8 +11,11 @@ export default function DetalleModal({
   onClose: () => void;
   children?: React.ReactNode;
 }) {
-  const [montado, setMontado] = useState(false);
-  useEffect(() => setMontado(true), []);
+  const montado = useSyncExternalStore(
+  () => () => {},
+  () => true,
+  () => false,
+);
 
   useEffect(() => {
     const alTeclear = (e: KeyboardEvent) => e.key === "Escape" && onClose();

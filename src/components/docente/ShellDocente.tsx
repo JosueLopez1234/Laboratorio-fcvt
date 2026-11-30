@@ -4,7 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import {
-  Bell, User, House, Plus, ClipboardCheck, CalendarCheck, LogIn, Wrench, Package, Menu,
+  House, Plus, ClipboardCheck, CalendarCheck, LogIn, Wrench, Package, Menu,
   ClipboardList, Cog, Boxes, Handshake, ClipboardClock, Users,
   type LucideIcon,
 } from "lucide-react";

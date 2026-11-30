@@ -25,6 +25,7 @@ type Fila = {
 /* ---------- Docente ---------- */
 export async function crearSolicitudMaterial(d: {
   lab: string; periodo: string; carrera: string; items: ItemMaterial[]; justificacion: string;
+  firmaUrl?: string;
 }) {
   const { error } = await supabase.from("solicitudes_material").insert({
     docente_id: await usuarioId(),
@@ -33,6 +34,7 @@ export async function crearSolicitudMaterial(d: {
     carrera: d.carrera.trim(),
     items: d.items,
     justificacion: d.justificacion.trim() || null,
+    firma_url: d.firmaUrl ?? null,
   });
   if (error) throw error;
 }

@@ -7,6 +7,7 @@ import { Firma } from "@/components/layouts/ui";
 import { LABS, PERIODOS } from "@/lib/types/datos";
 import { crearSolicitudMaterial } from "@/lib/servicios/material";
 import { mensajeError } from "@/lib/servicios/reservas";
+import { subirFirma } from "@/lib/types/firmas";
 import { usePerfil } from "@/lib/perfil/perfil";
 import { useConexion, mensajeSinRed } from "@/lib/servicios/conexion";
 
@@ -50,6 +51,8 @@ export default function Stock() {
   const [datos, setDatos] = useState<Datos>(INICIAL);
   const [mats, setMats] = useState<Record<string, number>>({});
   const [errores, setErrores] = useState<Errores>({});
+  const [firma, setFirma] = useState<string | null>(null);
+  const [errFirma, setErrFirma] = useState("");
   const [enviado, setEnviado] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [errorEnvio, setErrorEnvio] = useState("");
@@ -87,6 +90,11 @@ export default function Stock() {
     return e;
   };
 
+  const alCambiarFirma = (f: string | null) => {
+    setFirma(f);
+    if (f) setErrFirma("");
+  };
+
   const ir = (n: number) => {
     setPaso(n);
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -109,15 +117,21 @@ export default function Stock() {
       setErrorEnvio(mensajeSinRed(conexion));
       return;
     }
+    if (!firma) {
+      setErrFirma("Firma en el recuadro antes de enviar.");
+      return;
+    }
     setEnviando(true);
     setErrorEnvio("");
     try {
+      const firmaUrl = await subirFirma(firma);
       await crearSolicitudMaterial({
         lab: datos.lab,
         periodo: datos.periodo,
         carrera: datos.carrera,
         items: lista.map(([m, c]) => ({ material: nombreMat(m), cantidad: c })),
         justificacion: datos.justificacion,
+        firmaUrl,
       });
       setEnviado(true);
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -132,6 +146,8 @@ export default function Stock() {
     setDatos(INICIAL);
     setMats({});
     setErrores({});
+    setFirma(null);
+    setErrFirma("");
     setErrorEnvio("");
     setPaso(0);
     setEnviado(false);
@@ -297,7 +313,8 @@ export default function Stock() {
               </dl>
             </section>
 
-            <Firma label="Firma del solicitante" />
+            <Firma label="Firma del solicitante" onChange={alCambiarFirma} />
+            {errFirma && <p className="ss-error" role="alert">{errFirma}</p>}
           </fieldset>
 
           {paso === 2 && sinRed && (

@@ -173,12 +173,12 @@ function exportarCSV(bienes: Bien[], hoja: string) {
 function Donut({ datos, total }: { datos: DatoEstado[]; total: number }) {
   const radio = 43;
   const circ = 2 * Math.PI * radio;
-  let acum = 0;
-  const segmentos = datos.map((d) => {
-    const longitud = total > 0 ? (d.cantidad / total) * circ : 0;
-    const s = { ...d, longitud, desplazamiento: acum };
-    acum += longitud;
-    return s;
+  const segmentos = datos.map((d, i) => {
+  const longitud = total > 0 ? (d.cantidad / total) * circ : 0;
+  const desplazamiento = datos
+    .slice(0, i)
+    .reduce((suma, x) => suma + (total > 0 ? (x.cantidad / total) * circ : 0), 0);
+  return { ...d, longitud, desplazamiento };
   });
   return (
     <div className="inv-donut">

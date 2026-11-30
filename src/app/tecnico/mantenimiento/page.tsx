@@ -11,6 +11,7 @@ import {
 } from "@/lib/servicios/fallas";
 import { mensajeError } from "@/lib/servicios/reservas";
 import { usePerfil } from "@/lib/perfil/perfil";
+import { useConexion, mensajeSinRed } from "@/lib/servicios/conexion";
 import HistorialPc from "@/components/HistorialPC";
 
 type Estado = EstadoFalla;
@@ -110,6 +111,9 @@ function FormMantenimiento({
   onGuardar: (d: Datos, id: string | null) => Promise<void>;
   onCancelar: () => void;
 }) {
+  const { estado: conexion } = useConexion();
+  const sinRed = conexion !== "ok";
+
   const [paso, setPaso] = useState(0);
   const [d, setD] = useState<Datos>({
     tecnico: tecnicoNombre, periodo: PERIODOS[0] ?? "", lab: base ? numeroLab(base.aula) : "",
@@ -117,6 +121,8 @@ function FormMantenimiento({
     falla: base?.falla ?? "", diagnostico: "", repuestos: "",
   });
   const [errores, setErrores] = useState<Errores>({});
+  const [firma, setFirma] = useState<string | null>(null);
+  const [errFirma, setErrFirma] = useState("");
   const [enviando, setEnviando] = useState(false);
   const [errorEnvio, setErrorEnvio] = useState("");
 
@@ -150,6 +156,11 @@ function FormMantenimiento({
     return e;
   };
 
+  const alCambiarFirma = (f: string | null) => {
+    setFirma(f);
+    if (f) setErrFirma("");
+  };
+
   const ir = (n: number) => {
     setPaso(n);
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -164,6 +175,14 @@ function FormMantenimiento({
   const enviar = async (e: React.FormEvent) => {
     e.preventDefault();
     if (paso !== 2 || enviando) return;
+    if (sinRed) {
+      setErrorEnvio(mensajeSinRed(conexion));
+      return;
+    }
+    if (!firma) {
+      setErrFirma("Firma en el recuadro antes de guardar.");
+      return;
+    }
     setEnviando(true);
     setErrorEnvio("");
     try {
@@ -297,10 +316,14 @@ function FormMantenimiento({
             </dl>
           </section>
 
-          <Firma label="Firma del técnico" />
+          <Firma label="Firma del técnico" onChange={alCambiarFirma} />
+          {errFirma && <p className="ss-error" role="alert">{errFirma}</p>}
         </fieldset>
 
-        {errorEnvio && <p className="ss-error" role="alert">{errorEnvio}</p>}
+        {paso === 2 && sinRed && (
+          <p className="ss-error" role="status">{mensajeSinRed(conexion)}</p>
+        )}
+        {errorEnvio && !(paso === 2 && sinRed) && <p className="ss-error" role="alert">{errorEnvio}</p>}
 
         <div className="ss-actions">
           <button type="button" className="ss-btn ss-btn--danger" onClick={onCancelar}>Cancelar</button>
@@ -315,8 +338,13 @@ function FormMantenimiento({
                 Siguiente <ArrowRight size={16} />
               </button>
             ) : (
-              <button type="submit" className="ss-btn ss-btn--primary" disabled={enviando}>
-                <Send size={16} /> {enviando ? "Guardando…" : "Guardar mantenimiento"}
+              <button
+                type="submit"
+                className="ss-btn ss-btn--primary"
+                disabled={enviando || sinRed}
+                style={sinRed ? { opacity: 0.5, cursor: "not-allowed" } : undefined}
+              >
+                <Send size={16} /> {enviando ? "Guardando…" : sinRed ? "Sin conexión" : "Guardar mantenimiento"}
               </button>
             )}
           </div>
@@ -330,6 +358,9 @@ function FormMantenimiento({
 
 export default function Mantenimiento() {
   const perfil = usePerfil();
+  const { estado: conexion } = useConexion();
+  const sinRed = conexion !== "ok";
+
   const [items, setItems] = useState<FallaTec[]>([]);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState("");
@@ -357,6 +388,10 @@ export default function Mantenimiento() {
 
   const marcarReparacion = async (id: string) => {
     setError("");
+    if (sinRed) {
+      setError(mensajeSinRed(conexion));
+      return;
+    }
     try {
       await marcarEnReparacion(id);
       setItems((xs) => xs.map((x) => (x.id === id ? { ...x, estado: "reparacion" } : x)));
@@ -491,7 +526,12 @@ export default function Mantenimiento() {
                     {abierta && (
                       <div className="tt-btns">
                         {f.estado === "abierta" && (
-                          <button className="dd-btn dd-btn--ghost" onClick={() => marcarReparacion(f.id)}>
+                          <button
+                            className="dd-btn dd-btn--ghost"
+                            disabled={sinRed}
+                            style={sinRed ? { opacity: 0.5, cursor: "not-allowed" } : undefined}
+                            onClick={() => marcarReparacion(f.id)}
+                          >
                             <Wrench /> Marcar en reparación
                           </button>
                         )}

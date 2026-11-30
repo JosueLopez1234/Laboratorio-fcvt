@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Monitor, Package, Wrench, Eye, Check, X, Clock, ClipboardCheck } from "lucide-react";
-import ShellDocente, { MENU_TECNICO } from "@/components/docente/ShellDocente";
+import ShellDocente, { MENU_TECNICO, MENU_ADMIN } from "@/components/docente/ShellDocente";
 import {
   cargarSolicitudes, responderReserva, mensajeError, fechaLarga,
   type SolicitudTec,
@@ -11,6 +11,7 @@ import {
 import { cargarMaterialTec, responderMaterial, type MaterialTec } from "@/lib/servicios/material";
 import DetalleModal from "@/components/DetalleModal";
 import { contarPendientes } from "@/lib/notificaciones/pendientes";
+import { useAuth } from "@/lib/perfil/auth";
 
 type Estado = SolicitudTec["estado"];
 
@@ -154,6 +155,10 @@ function TarjetaMaterial({
 }
 
 export default function DashboardTecnico() {
+  const { perfil } = useAuth();
+  // El admin ve también "Usuarios" en el panel de servicios
+  const menu = perfil?.rol === "admin" ? MENU_ADMIN : MENU_TECNICO;
+
   const [items, setItems] = useState<SolicitudTec[]>([]);
   const [material, setMaterial] = useState<MaterialTec[]>([]);
   const [cargando, setCargando] = useState(true);
@@ -222,7 +227,7 @@ export default function DashboardTecnico() {
   const hayAlgo = visibles.length + visiblesMat.length > 0;
 
   return (
-    <ShellDocente menu={MENU_TECNICO}>
+    <ShellDocente menu={menu}>
       <h1 className="dd-title">¡Bienvenido!</h1>
       <p className="dd-subtitle">Revisa las solicitudes y fallas de los laboratorios.</p>
 
@@ -250,7 +255,7 @@ export default function DashboardTecnico() {
         <h2 className="dd-section-title">Panel de servicios</h2>
         <p className="dd-section-sub">¿Qué necesitas hacer?</p>
         <div className="dd-services__grid">
-          {MENU_TECNICO.map(({ href, t, i: Icon }) => (
+          {menu.map(({ href, t, i: Icon }) => (
             <Link key={href} href={href} className="dd-service">
               <span className="dd-service__icon"><Icon size={20} /></span>{t}
             </Link>
