@@ -12,6 +12,7 @@ import {
 import { mensajeError } from "@/lib/servicios/reservas";
 import { usePerfil } from "@/lib/perfil/perfil";
 import { useConexion, mensajeSinRed } from "@/lib/servicios/conexion";
+import { subirFirma } from "@/lib/types/firmas";
 import HistorialPc from "@/components/HistorialPC";
 
 type Estado = EstadoFalla;
@@ -108,7 +109,7 @@ function FormMantenimiento({
 }: {
   base: FallaTec | null;
   tecnicoNombre: string;
-  onGuardar: (d: Datos, id: string | null) => Promise<void>;
+  onGuardar: (d: Datos, id: string | null, firmaUrl: string) => Promise<void>;
   onCancelar: () => void;
 }) {
   const { estado: conexion } = useConexion();
@@ -116,9 +117,11 @@ function FormMantenimiento({
 
   const [paso, setPaso] = useState(0);
   const [d, setD] = useState<Datos>({
-    tecnico: tecnicoNombre, periodo: PERIODOS[0] ?? "", lab: base ? numeroLab(base.aula) : "",
-    equipo: base?.equipo ?? "", fecha: hoyISO(), final: "",
-    falla: base?.falla ?? "", diagnostico: "", repuestos: "",
+    tecnico: tecnicoNombre, periodo: base?.periodo || PERIODOS[0] || "",
+    lab: base ? numeroLab(base.aula) : "",
+    equipo: base?.equipo ?? "", fecha: base?.fechaISO || hoyISO(), final: "",
+    falla: base?.falla ?? "", diagnostico: base?.diagnostico ?? "",
+    repuestos: base?.repuestos ?? "",
   });
   const [errores, setErrores] = useState<Errores>({});
   const [firma, setFirma] = useState<string | null>(null);
@@ -186,7 +189,8 @@ function FormMantenimiento({
     setEnviando(true);
     setErrorEnvio("");
     try {
-      await onGuardar(d, base?.id ?? null);
+      const firmaUrl = await subirFirma(firma);
+      await onGuardar(d, base?.id ?? null, firmaUrl);
     } catch (err) {
       setErrorEnvio(mensajeError(err));
       setEnviando(false);
@@ -400,11 +404,12 @@ export default function Mantenimiento() {
     }
   };
 
-  const guardar = async (d: Datos, id: string | null) => {
+  const guardar = async (d: Datos, id: string | null, firmaUrl: string) => {
     await guardarMantenimiento(id, {
       lab: d.lab, periodo: d.periodo, equipo: d.equipo,
       estado: A_ESTADO[d.final as EstadoFinal],
       falla: d.falla, diagnostico: d.diagnostico, repuestos: d.repuestos,
+      fecha: d.fecha, firmaUrl,
     });
     await recargar();
     setGuardado(d);

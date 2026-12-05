@@ -122,6 +122,7 @@ create table public.fallas (
   tecnico_id uuid references public.perfiles(id),
   diagnostico text,
   repuestos text,
+  firma_url text,                      -- cambio posterior: firma del técnico
   creado_en timestamptz not null default now(),
   constraint fallas_estado_check
     check (estado in ('abierta','reparacion','resuelta','baja'))
@@ -350,8 +351,16 @@ create or replace function public.avisar_falla() returns trigger
 language plpgsql security definer set search_path to 'public' as $$
 begin
   if tg_op = 'INSERT' then
-    perform public.notificar_tecnicos('Nueva falla reportada',
-      new.equipo || ' en ' || new.aula, '/tecnico/mantenimiento', 'Ver falla');
+    -- Un técnico que registra un mantenimiento no debe recibir el aviso
+    -- de "Nueva falla reportada" por su propio registro.
+    if not (public.es_tecnico() and new.reportado_por = auth.uid()) then
+      perform public.notificar_tecnicos(
+        'Nueva falla reportada',
+        new.equipo || ' en ' || new.aula,
+        '/tecnico/mantenimiento',
+        'Ver falla'
+      );
+    end if;
   elsif new.estado is distinct from old.estado then
     perform public.notificar(new.reportado_por, 'Tu reporte cambio de estado',
       new.equipo || ' en ' || new.aula || ': ' || new.estado, '/', 'Ver reporte');
