@@ -87,6 +87,7 @@ async function uid() {
 export async function crearReserva(d: {
   lab: string; fecha: string; inicio: string; fin: string;
   carrera: string; periodo: string; asignatura: string; estudiantes: number; actividad: string;
+  cedula: string;
   firmaUrl?: string;
   tipo?: TipoReserva;          // NUEVO (por defecto "clase")
   motivoEspecial?: string;     // NUEVO
@@ -103,6 +104,7 @@ export async function crearReserva(d: {
     asignatura: d.asignatura.trim(),
     estudiantes: d.estudiantes,
     actividad: d.actividad.trim() || null,
+    cedula: d.cedula.trim(),
     firma_url: d.firmaUrl ?? null,
     tipo,
     motivo_especial: tipo === "especial" ? (d.motivoEspecial ?? "").trim() : null,

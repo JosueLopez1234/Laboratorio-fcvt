@@ -103,6 +103,6 @@ export function useConexion() {
 /** Texto para avisar al usuario cuando no puede enviar. */
 export function mensajeSinRed(estado: EstadoConexion): string {
   return estado === "servidor-caido"
-    ? "El sistema no responde en este momento. Lo que escribiste se conserva; podrás enviar cuando vuelva."
-    : "Sin internet. Lo que escribiste se conserva; podrás enviar cuando vuelva la conexión.";
+    ? "El sistema no responde en este momento. No se puede enviar; vuelve a intentarlo en unos minutos."
+    : "Sin conexión a internet. No se puede enviar; vuelve a intentarlo cuando la conexión se restablezca.";
 }

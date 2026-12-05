@@ -214,6 +214,7 @@ export default function FormSolicitud({ modo }: { modo: "docente" | "estudiante"
         lab: datos.lab, fecha: datos.fecha, inicio: datos.inicio, fin: datos.fin,
         carrera: datos.carrera, periodo: datos.periodo, asignatura: datos.asignatura,
         estudiantes: Number(datos.estudiantes), actividad: datos.actividad,
+        cedula: datos.cedula.trim(),
         firmaUrl,
         tipo: esEst ? "especial" : datos.tipoDocente,
         motivoEspecial: esEst ? datos.motivoEspecial.trim() : undefined,

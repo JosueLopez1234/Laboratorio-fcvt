@@ -133,10 +133,10 @@ function TarjetaActa({ acta, onDetalle }: { acta: Acta; onDetalle: () => void })
 }
 
 function TarjetaFalla({
-  falla, nombre, onDetalle,
-}: { falla: Falla; nombre: string; onDetalle: () => void }) {
+  falla, onDetalle,
+}: { falla: Falla; onDetalle: () => void }) {
   const pasos = PASOS_FALLA[falla.estado];
-  const meta = [falla.fecha, falla.aula, falla.falla, `Reportado por\n${nombre}`];
+  const meta = [falla.fecha, falla.aula, falla.falla];
   return (
     <article className="dd-card" data-estado={falla.estado}>
       <div className="dd-card__top">
@@ -182,7 +182,7 @@ function SinActividad({ filtrado }: { filtrado: boolean }) {
 /* ---------- Página ---------- */
 export default function DashboardEstudiante() {
   const perfil = usePerfil();
-  const nombre = perfil?.nombre ?? "—";
+  const id = perfil?.id;
 
   const [items, setItems] = useState<Item[]>([]);
   const [cargando, setCargando] = useState(true);
@@ -191,17 +191,23 @@ export default function DashboardEstudiante() {
   const [detalle, setDetalle] = useState<{ titulo: string; filas: [string, string][] } | null>(null);
 
   useEffect(() => {
-    (async () => {
+    if (!id) return;
+    let vivo = true;
+
+    const cargar = async () => {
       try {
         const [res, f, a] = await Promise.all([
           cargarMisReservas(),
           supabase.from("fallas")
             .select("id, equipo, aula, tipos, descripcion, estado, creado_en")
+            .eq("reportado_por", id)
             .order("creado_en", { ascending: false }),
           supabase.from("actas")
             .select("id, carrera, periodo, fecha, estudiantes")
+            .eq("estudiante_id", id)
             .order("fecha", { ascending: false }),
         ]);
+        if (!vivo) return;
         if (f.error) throw f.error;
         if (a.error) throw a.error;
 
@@ -224,13 +230,25 @@ export default function DashboardEstudiante() {
         }));
 
         setItems([...reservas, ...fallas, ...actas]);
+        setError("");
       } catch (e) {
-        setError(mensajeError(e));
+        if (vivo) setError(mensajeError(e));
       } finally {
-        setCargando(false);
+        if (vivo) setCargando(false);
       }
-    })();
-  }, []);
+    };
+
+    void cargar();
+    const t = setInterval(() => { void cargar(); }, 30000);
+    const alVolver = () => { if (document.visibilityState === "visible") void cargar(); };
+    document.addEventListener("visibilitychange", alVolver);
+
+    return () => {
+      vivo = false;
+      clearInterval(t);
+      document.removeEventListener("visibilitychange", alVolver);
+    };
+  }, [id]);
 
   const contar = (f: Filtro) => (f === "todas" ? items.length : items.filter((i) => i.tipo === f).length);
   const visibles = filtro === "todas" ? items : items.filter((i) => i.tipo === filtro);
@@ -309,7 +327,7 @@ export default function DashboardEstudiante() {
               ) : i.tipo === "acta" ? (
                 <TarjetaActa key={i.id} acta={i} onDetalle={() => verActa(i)} />
               ) : (
-                <TarjetaFalla key={i.id} falla={i} nombre={nombre} onDetalle={() => verFalla(i)} />
+                <TarjetaFalla key={i.id} falla={i} onDetalle={() => verFalla(i)} />
               ),
             )}
           </div>
