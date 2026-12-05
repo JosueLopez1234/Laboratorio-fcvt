@@ -200,9 +200,10 @@ export async function responderReserva(id: string, estado: "aprobada" | "rechaza
     .from("reservas")
     .update({ estado, motivo_rechazo: estado === "rechazada" ? motivo || null : null })
     .eq("id", id)
+    .eq("estado", "pendiente")
     .select("id");
   if (error) throw error;
-  if (!data?.length) throw new Error("No se pudo actualizar la solicitud.");
+  if (!data?.length) throw new Error("La solicitud ya fue respondida o ya no está pendiente.");
 }
 
 /* ---------- Ocupación ---------- */
@@ -237,6 +238,7 @@ export async function cargarOcupacionFecha(fecha: string): Promise<OcupacionDia[
     supabase.rpc("prestamos_fecha", { p_fecha: fecha }),
   ]);
   if (reservas.error) throw reservas.error;
+  if (prestamos.error) throw prestamos.error;
   const filas = [
     ...((reservas.data ?? []) as { laboratorio_id: string; hora_inicio: string; hora_fin: string }[]),
     ...((prestamos.data ?? []) as { laboratorio_id: string; hora_inicio: string; hora_fin: string }[]),

@@ -115,6 +115,7 @@ create table public.fallas (
   aula text not null,
   carrera text,
   periodo text,
+  fecha date,                          -- cambio posterior: fecha reportada de la falla
   tipos text[] not null default '{}',
   descripcion text,
   estado text not null default 'abierta',

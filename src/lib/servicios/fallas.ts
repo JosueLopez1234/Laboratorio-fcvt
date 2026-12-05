@@ -8,7 +8,7 @@ export type FallaTec = {
   equipo: string;
   aula: string;          // texto libre que escribió quien reportó, p. ej. "Laboratorio 203"
   falla: string;         // tipos elegidos o descripción
-  fecha: string;         // dd/mm/aaaa (fecha en que se creó el reporte)
+  fecha: string;         // dd/mm/aaaa (fecha reportada; si falta, fecha de creación)
   quien: string;
   estado: EstadoFalla;
   diagnostico?: string;
@@ -16,14 +16,19 @@ export type FallaTec = {
 
 type Fila = {
   id: string; equipo: string; aula: string; tipos: string[]; descripcion: string | null;
-  estado: EstadoFalla; diagnostico: string | null; creado_en: string;
+  fecha: string | null; estado: EstadoFalla; diagnostico: string | null; creado_en: string;
   reportante: { nombre: string } | null;
+};
+
+const fechaCorta = (iso: string) => {
+  const [y, m, d] = iso.split("-");
+  return `${d}/${m}/${y}`;
 };
 
 /* ---------- Docente / estudiante ---------- */
 export async function crearFalla(d: {
   equipo: string; aula: string; carrera: string; periodo: string;
-  tipos: string[]; descripcion: string;
+  tipos: string[]; descripcion: string; fecha: string;
 }) {
   const { error } = await supabase.from("fallas").insert({
     reportado_por: await usuarioId(),
@@ -33,6 +38,7 @@ export async function crearFalla(d: {
     periodo: d.periodo,
     tipos: d.tipos,
     descripcion: d.descripcion.trim() || null,
+    fecha: d.fecha,
   });
   if (error) throw error;
 }
@@ -41,7 +47,7 @@ export async function crearFalla(d: {
 export async function cargarFallas(): Promise<FallaTec[]> {
   const { data, error } = await supabase
     .from("fallas")
-    .select("id, equipo, aula, tipos, descripcion, estado, diagnostico, creado_en, reportante:perfiles!reportado_por(nombre)")
+    .select("id, equipo, aula, tipos, descripcion, fecha, estado, diagnostico, creado_en, reportante:perfiles!reportado_por(nombre)")
     .order("creado_en", { ascending: false });
   if (error) throw error;
   return ((data ?? []) as unknown as Fila[]).map((f) => ({
@@ -49,7 +55,7 @@ export async function cargarFallas(): Promise<FallaTec[]> {
     equipo: f.equipo,
     aula: f.aula,
     falla: f.tipos?.join(", ") || f.descripcion || "Mantenimiento",
-    fecha: new Date(f.creado_en).toLocaleDateString("es-EC"),
+    fecha: f.fecha ? fechaCorta(f.fecha) : new Date(f.creado_en).toLocaleDateString("es-EC"),
     quien: f.reportante?.nombre ?? "—",
     estado: f.estado,
     diagnostico: f.diagnostico ?? undefined,

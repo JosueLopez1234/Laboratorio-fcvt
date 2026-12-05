@@ -5,7 +5,7 @@ import { CalendarX } from "lucide-react";
 import ShellDocente, { MENU_TECNICO } from "@/components/docente/ShellDocente";
 import { LABS } from "@/lib/types/datos";
 import { DIAS, HORA_INICIO, cargarHorarios, type Bloque } from "@/lib/types/horarios";
-import { cargarReservasHoy, type OcupacionHoy } from "@/lib/servicios/reservas";
+import { cargarReservasHoy, mensajeError, type OcupacionHoy } from "@/lib/servicios/reservas";
 
 const ALTO_FILA = 64;
 const RECESO = 12; // la fila 12:00-13:00 no tiene clases en los horarios impresos
@@ -32,6 +32,7 @@ export default function Horarios() {
   const [error, setError] = useState("");
   const [ahora, setAhora] = useState<Date | null>(null);
   const [reservasHoy, setReservasHoy] = useState<OcupacionHoy[]>([]);
+  const [errorOcupacion, setErrorOcupacion] = useState("");
 
   useEffect(() => {
     const d = new Date().getDay(); // 0 = domingo
@@ -55,7 +56,15 @@ export default function Horarios() {
   }, []);
 
   useEffect(() => {
-    cargarReservasHoy().then(setReservasHoy).catch(() => {});
+    cargarReservasHoy()
+      .then((data) => {
+        setReservasHoy(data);
+        setErrorOcupacion("");
+      })
+      .catch((err) => {
+        setReservasHoy([]);
+        setErrorOcupacion(mensajeError(err));
+      });
   }, []);
 
   const semana: Bloque[][] = datos[lab] ?? [[], [], [], [], []];
@@ -113,7 +122,7 @@ export default function Horarios() {
           {clases} clases por semana, {horasOcupadas} horas ocupadas.
         </p>
 
-        {ahora && (
+        {ahora && !errorOcupacion && (
           <div
             role="status"
             className="mt-3 inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-bold"
@@ -132,6 +141,7 @@ export default function Horarios() {
         )}
 
         {error && <p className="ss-error" role="alert">{error}</p>}
+        {errorOcupacion && <p className="ss-error" role="alert">{errorOcupacion}</p>}
         {cargando && <p className="dd-section-sub" style={{ marginTop: 10 }}>Cargando horarios…</p>}
 
         {/* ---------- Escritorio y tablet: cuadrícula semanal ---------- */}

@@ -110,6 +110,7 @@ export default function Prestamos() {
   const [obs, setObs] = useState("");
   const [horarios, setHorarios] = useState<Record<string, Bloque[][]>>({});
   const [ocupados, setOcupados] = useState<OcupacionDia[]>([]);
+  const [errorOcupacion, setErrorOcupacion] = useState("");
   const [vinculo, setVinculo] = useState<PerfilBasico | null>(null);
   const [codigos, setCodigos] = useState<string[]>([]);
   const [codigoTxt, setCodigoTxt] = useState("");
@@ -129,9 +130,19 @@ export default function Prestamos() {
   useEffect(() => {
     if (!formAbierto || !datos.fecha || esFinDeSemana(datos.fecha)) {
       setOcupados([]);
+      setErrorOcupacion("");
       return;
     }
-    cargarOcupacionFecha(datos.fecha).then(setOcupados).catch(() => setOcupados([]));
+    setErrorOcupacion("");
+    cargarOcupacionFecha(datos.fecha)
+      .then((data) => {
+        setOcupados(data);
+        setErrorOcupacion("");
+      })
+      .catch((err) => {
+        setOcupados([]);
+        setErrorOcupacion(mensajeError(err));
+      });
   }, [datos.fecha, formAbierto, items]);
 
   // Si el correo escrito pertenece a un usuario de la app, se muestra el vínculo
@@ -166,8 +177,10 @@ export default function Prestamos() {
     const a = aH(datos.inicio), b = aH(datos.fin);
     const dia = (new Date(`${datos.fecha}T00:00:00`).getDay() + 6) % 7;
     const clase = dia <= 4 && (horarios[l]?.[dia] ?? []).some(([i, f]) => a < f && i < b);
+    if (clase) return "ocupado";
+    if (errorOcupacion) return null;
     const otro = ocupados.some((r) => r.lab === l && a < r.fin && r.ini < b);
-    return clase || otro ? "ocupado" : "libre";
+    return otro ? "ocupado" : "libre";
   };
 
   // si el laboratorio elegido pasa a estar ocupado, se deselecciona
@@ -216,6 +229,8 @@ export default function Prestamos() {
     const er = validar(datos);
     if (datos.tipo === "laboratorio" && datos.lab && estadoLab(datos.lab) === "ocupado")
       er.lab = `El Laboratorio ${datos.lab} está ocupado en ese horario.`;
+    if (datos.tipo === "laboratorio" && datos.fecha && !esFinDeSemana(datos.fecha) && errorOcupacion)
+      er.lab = "No se pudo verificar la ocupación de los laboratorios. Intenta de nuevo.";
     setErrores(er);
     if (Object.keys(er).length) return;
     setGuardando(true);
@@ -351,12 +366,13 @@ export default function Prestamos() {
                       ? "Los laboratorios ocupados en ese horario no se pueden seleccionar."
                       : "Indica fecha y horas para ver qué laboratorios están libres."}
                 </p>
+                {errorOcupacion && <p className="ss-error" role="alert">{errorOcupacion}</p>}
                 <div className="ss-labs">
                   {LABS.map((l: string | number) => {
                     const id = String(l);
                     const activo = datos.lab === id;
                     const estado = estadoLab(id);
-                    const bloqueado = estado === "ocupado" || finde;
+                    const bloqueado = estado === "ocupado" || finde || (!!datos.fecha && !finde && !!errorOcupacion);
                     return (
                       <button
                         key={id} type="button" role="radio" aria-checked={activo} disabled={bloqueado}

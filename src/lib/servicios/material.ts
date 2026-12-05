@@ -64,9 +64,11 @@ export async function responderMaterial(id: string, estado: "aprobada" | "rechaz
   const { data, error } = await supabase
     .from("solicitudes_material")
     .update({ estado, motivo_rechazo: estado === "rechazada" ? motivo || null : null })
-    .eq("id", id).select("id");
+    .eq("id", id)
+    .eq("estado", "pendiente")
+    .select("id");
   if (error) throw error;
-  if (!data?.length) throw new Error("No se pudo actualizar la solicitud.");
+  if (!data?.length) throw new Error("La solicitud ya fue respondida o ya no está pendiente.");
 }
 
 /* ---------- Docente: sus propias solicitudes ---------- */

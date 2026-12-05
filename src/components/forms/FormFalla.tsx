@@ -125,6 +125,7 @@ export default function FormFalla({ menu }: { menu?: ItemMenu[] }) {
       await crearFalla({
         equipo: datos.equipo, aula, carrera: datos.carrera,
         periodo: datos.periodo, tipos, descripcion: datos.descripcion,
+        fecha: datos.fecha,
       });
       setEnviado(true);
       window.scrollTo({ top: 0, behavior: "smooth" });

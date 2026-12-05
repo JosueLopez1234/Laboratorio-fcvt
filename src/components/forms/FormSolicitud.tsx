@@ -113,6 +113,7 @@ export default function FormSolicitud({ modo }: { modo: "docente" | "estudiante"
   const [errorEnvio, setErrorEnvio] = useState("");
   const [horarios, setHorarios] = useState<Record<string, Bloque[][]>>({});
   const [reservasDia, setReservasDia] = useState<OcupacionDia[]>([]);
+  const [errorOcupacion, setErrorOcupacion] = useState("");
   const [firma, setFirma] = useState<string | null>(null);
   const [errFirma, setErrFirma] = useState("");
 
@@ -123,9 +124,19 @@ export default function FormSolicitud({ modo }: { modo: "docente" | "estudiante"
   useEffect(() => {
     if (!datos.fecha || esFinDeSemana(datos.fecha)) {
       setReservasDia([]);
+      setErrorOcupacion("");
       return;
     }
-    cargarOcupacionFecha(datos.fecha).then(setReservasDia).catch(() => setReservasDia([]));
+    setErrorOcupacion("");
+    cargarOcupacionFecha(datos.fecha)
+      .then((data) => {
+        setReservasDia(data);
+        setErrorOcupacion("");
+      })
+      .catch((err) => {
+        setReservasDia([]);
+        setErrorOcupacion(mensajeError(err));
+      });
   }, [datos.fecha]);
 
   const finde = esFinDeSemana(datos.fecha);
@@ -148,8 +159,10 @@ export default function FormSolicitud({ modo }: { modo: "docente" | "estudiante"
     }
     const dia = (new Date(`${datos.fecha}T00:00:00`).getDay() + 6) % 7;
     const clase = dia <= 4 && (horarios[l]?.[dia] ?? []).some(([i, f]) => a < f && i < b);
+    if (clase) return "ocupado";
+    if (errorOcupacion) return null;
     const reserva = reservasDia.some((r) => r.lab === l && a < r.fin && r.ini < b);
-    return clase || reserva ? "ocupado" : "libre";
+    return reserva ? "ocupado" : "libre";
   };
 
   useEffect(() => {
@@ -183,6 +196,9 @@ export default function FormSolicitud({ modo }: { modo: "docente" | "estudiante"
     const er = validar(paso, datos, esEst);
     if (paso === 1 && datos.lab && estadoLab(datos.lab) === "ocupado") {
       er.lab = `El Laboratorio ${datos.lab} está ocupado en ese horario. Elige otro.`;
+    }
+    if (paso === 1 && datos.fecha && !esFinDeSemana(datos.fecha) && errorOcupacion) {
+      er.lab = "No se pudo verificar la ocupación de los laboratorios. Intenta de nuevo.";
     }
     if (Object.keys(er).length === 0 && paso === 1) {
       try {
@@ -232,6 +248,7 @@ export default function FormSolicitud({ modo }: { modo: "docente" | "estudiante"
     setDatos(INICIAL);
     setErrores({});
     setErrorEnvio("");
+    setErrorOcupacion("");
     setFirma(null);
     setErrFirma("");
     setPaso(0);
@@ -348,12 +365,13 @@ export default function FormSolicitud({ modo }: { modo: "docente" | "estudiante"
                   Los laboratorios ocupados en ese horario no se pueden seleccionar.
                 </p>
               ) : null}
+              {errorOcupacion && <p className="ss-error" role="alert">{errorOcupacion}</p>}
               <div className="ss-labs">
                 {LABS.map((l: string | number) => {
                   const id = String(l);
                   const activo = datos.lab === id;
                   const estado = estadoLab(id);
-                  const bloqueado = estado === "ocupado" || finde;
+                  const bloqueado = estado === "ocupado" || finde || (!!datos.fecha && !finde && !!errorOcupacion);
                   return (
                     <button
                       key={id}
