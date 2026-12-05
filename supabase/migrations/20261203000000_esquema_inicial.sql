@@ -132,6 +132,7 @@ create table public.actas (
   estudiante_id uuid not null references public.perfiles(id),
   carrera text not null,
   periodo text not null,
+  laboratorio_id text references public.laboratorios(id), -- cambio posterior: laboratorio del acta
   fecha date not null,
   estudiantes jsonb not null,           -- [{"cedula":"...","nombre":"..."}]
   firma_url text,                       -- la imagen de la firma va en Storage
@@ -739,11 +740,6 @@ create policy "ver firmas" on storage.objects for select to authenticated
 --   '{}',
 --   '5000'
 -- );
-
--- Tarea 3: al 2026-12-03 la columna aun no existe en la base.
--- Ejecutar cuando se confirme:
--- alter table public.actas
---   add column laboratorio_id text references public.laboratorios(id);
 
 -- =====================================================================
 -- DESPUES DE CREAR EL PRIMER USUARIO, vuelvelo administrador

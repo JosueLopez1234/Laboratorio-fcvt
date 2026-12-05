@@ -1,10 +1,10 @@
 "use client";
 import { useRef, useState } from "react";
 import Link from "next/link";
-import { Check, ArrowLeft, ArrowRight, Send, Plus, X } from "lucide-react";
+import { Check, ArrowLeft, ArrowRight, Send, Plus, X, Monitor } from "lucide-react";
 import ShellDocente, { MENU_ESTUDIANTE } from "@/components/docente/ShellDocente";
 import { Firma } from "@/components/layouts/ui";
-import { CARRERAS, PERIODOS } from "@/lib/types/datos";
+import { LABS, CARRERAS, PERIODOS } from "@/lib/types/datos";
 import { crearActa } from "@/lib/servicios/actas";
 import { mensajeError } from "@/lib/servicios/reservas";
 import { subirFirma } from "@/lib/types/firmas";
@@ -24,7 +24,7 @@ const COMPROMISOS = [
 ];
 
 type Fila = { id: number; cedula: string; nombre: string; pc: string };
-type Datos = { carrera: string; fecha: string; periodo: string };
+type Datos = { carrera: string; fecha: string; periodo: string; lab: string };
 type ErroresDatos = Partial<Record<keyof Datos, string>>;
 
 const hoyISO = () => {
@@ -67,7 +67,7 @@ export default function Acta() {
 
   const sig = useRef(6);
   const [paso, setPaso] = useState(0);
-  const [datos, setDatos] = useState<Datos>({ carrera: CARRERAS[0] ?? "", fecha: hoyISO(), periodo: PERIODOS[0] ?? "" });
+  const [datos, setDatos] = useState<Datos>({ carrera: CARRERAS[0] ?? "", fecha: hoyISO(), periodo: PERIODOS[0] ?? "", lab: "" });
   const [filas, setFilas] = useState<Fila[]>(filasIniciales);
   const [acepto, setAcepto] = useState(false);
   const [firma, setFirma] = useState<string | null>(null);
@@ -106,6 +106,7 @@ export default function Acta() {
 
   const validarDatos = () => {
     const e: ErroresDatos = {};
+    if (!datos.lab) e.lab = "Elige el laboratorio.";
     if (!datos.fecha) e.fecha = "Indica la fecha del compromiso.";
     else if (datos.fecha > hoyISO()) e.fecha = "La fecha no puede ser futura.";
     setErrDatos(e);
@@ -171,6 +172,7 @@ export default function Acta() {
       await crearActa({
         carrera: datos.carrera,
         periodo: datos.periodo,
+        laboratorioId: datos.lab,
         fecha: datos.fecha,
         estudiantes: llenas.map((f) => ({
           cedula: f.cedula,
@@ -190,7 +192,7 @@ export default function Acta() {
 
   const nueva = () => {
     sig.current = 6;
-    setDatos({ carrera: CARRERAS[0] ?? "", fecha: hoyISO(), periodo: PERIODOS[0] ?? "" });
+    setDatos({ carrera: CARRERAS[0] ?? "", fecha: hoyISO(), periodo: PERIODOS[0] ?? "", lab: "" });
     setFilas(filasIniciales());
     setAcepto(false);
     setFirma(null);
@@ -262,6 +264,34 @@ export default function Acta() {
                   value={datos.fecha} onChange={setDato("fecha")}
                 />
               </Grupo>
+            </div>
+
+            <div className="ss-group" role="radiogroup" aria-labelledby="lab-label">
+              <span id="lab-label" className="ss-label">Laboratorio</span>
+              <div className="ss-labs">
+                {LABS.map((l: string | number) => {
+                  const id = String(l);
+                  const activo = datos.lab === id;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      role="radio"
+                      aria-checked={activo}
+                      className={`ss-lab ${activo ? "is-selected" : ""}`}
+                      onClick={() => {
+                        setDatos((d) => ({ ...d, lab: id }));
+                        setErrDatos((er) => ({ ...er, lab: undefined }));
+                      }}
+                    >
+                      <span className="ss-lab__icon"><Monitor size={18} /></span>
+                      <span className="ss-lab__name">Laboratorio {id}</span>
+                      <span className="ss-lab__meta">Toca para elegir</span>
+                    </button>
+                  );
+                })}
+              </div>
+              {errDatos.lab && <p className="ss-error" role="alert">{errDatos.lab}</p>}
             </div>
           </fieldset>
 
@@ -347,6 +377,7 @@ export default function Acta() {
               <dl className="ss-sum__list">
                 <FilaResumen k="Carrera" v={datos.carrera} />
                 <FilaResumen k="Período" v={datos.periodo} />
+                <FilaResumen k="Laboratorio" v={datos.lab ? `Laboratorio ${datos.lab}` : "—"} />
                 <FilaResumen k="Fecha" v={formatoFecha(datos.fecha)} />
                 <FilaResumen k="Estudiantes" v={String(llenas.length)} />
                 <FilaResumen k="Con PC asignada" v={String(llenas.filter((f) => f.pc.trim()).length)} />

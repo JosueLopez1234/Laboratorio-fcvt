@@ -28,7 +28,7 @@ export async function cargarHistorialPc(equipo: string, lab?: string): Promise<H
     qa,
     supabase
       .from("actas")
-      .select("id, fecha, carrera, estudiantes, perfiles(nombre)")
+      .select("id, fecha, carrera, estudiantes, laboratorio_id, perfiles(nombre)")
       .order("fecha", { ascending: false })
       .limit(150),
   ]);
@@ -55,10 +55,11 @@ export async function cargarHistorialPc(equipo: string, lab?: string): Promise<H
 
   const actas: UsoActa[] = [];
   for (const ac of (rc.data ?? []) as unknown as {
-    id: string; fecha: string; carrera: string;
+    id: string; fecha: string; carrera: string; laboratorio_id: string | null;
     estudiantes: { cedula: string; nombre: string; pc?: string }[] | null;
     perfiles: { nombre: string } | null;
   }[]) {
+    if (lab && ac.laboratorio_id && ac.laboratorio_id !== lab) continue;
     for (const e of ac.estudiantes ?? []) {
       if (e.pc && normalizarPc(e.pc) === objetivo) {
         actas.push({
