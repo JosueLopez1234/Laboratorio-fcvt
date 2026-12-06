@@ -13,8 +13,8 @@ export type ReservaUI = {
   solicitante: string;
   estado: EstadoUI;
   motivo?: string;
-  tipo: TipoReserva;            // NUEVO
-  motivoEspecial?: string;      // NUEVO
+  tipo: TipoReserva;
+  motivoEspecial?: string;
 };
 
 export type SolicitudTec = {
@@ -27,9 +27,9 @@ export type SolicitudTec = {
   est: number;
   estado: "pendiente" | "aprobado" | "rechazado";
   motivo?: string;
-  tipo: TipoReserva;            // NUEVO
-  motivoEspecial?: string;      // NUEVO
-  rol: string;                  // NUEVO: docente | estudiante
+  tipo: TipoReserva;
+  motivoEspecial?: string;
+  rol: string;
 };
 
 type Fila = {
@@ -41,9 +41,9 @@ type Fila = {
   estudiantes: number;
   estado: "pendiente" | "aprobada" | "rechazada" | "cancelada" | "finalizada";
   motivo_rechazo: string | null;
-  tipo: TipoReserva;                                  // NUEVO
-  motivo_especial: string | null;                     // NUEVO
-  perfiles: { nombre: string; rol: string } | null;  // rol NUEVO
+  tipo: TipoReserva;
+  motivo_especial: string | null;
+  perfiles: { nombre: string; rol: string } | null;
 };
 
 const COLUMNAS =
@@ -89,8 +89,8 @@ export async function crearReserva(d: {
   carrera: string; periodo: string; asignatura: string; estudiantes: number; actividad: string;
   cedula: string;
   firmaUrl?: string;
-  tipo?: TipoReserva;          // NUEVO (por defecto "clase")
-  motivoEspecial?: string;     // NUEVO
+  tipo?: TipoReserva;
+  motivoEspecial?: string;
 }) {
   const tipo = d.tipo ?? "clase";
   const { error } = await supabase.from("reservas").insert({

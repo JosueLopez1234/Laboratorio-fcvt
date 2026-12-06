@@ -42,8 +42,6 @@ body {
   padding: 14px 16px;
 }
 
-.home-role-switch { padding: 8px 16px; }
-
 .tarjeta {
   background: var(--card);
   border-radius: 6px;
@@ -68,60 +66,12 @@ body {
   width: 100%;
 }
 
-.encabezado-inst { border: 1px solid #000; background: #fff; }
-.encabezado-inst__fila {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 8px 12px;
-}
-.encabezado-inst__logo { height: 56px; width: auto; flex-shrink: 0; }
-.encabezado-inst__facultad {
-  flex: 1;
-  text-align: center;
-  font-size: 16px;
-  font-weight: 500;
-  line-height: 1.3;
-}
-.encabezado-inst__titulo {
-  border-top: 1px solid #000;
-  padding: 8px 12px;
-  text-align: center;
-  font-size: 16px;
-  font-weight: 700;
-}
-
-.franja-logo {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  background: #fff;
-  padding: calc(env(safe-area-inset-top, 0px) + 10px) 16px 10px;
-  border-bottom: 1px solid #e5e7eb;
-}
-.franja-logo .logo { height: 64px; width: auto; max-width: none; flex-shrink: 0; }
-.franja-logo .facultad {
-  flex: 0 1 220px;
-  text-align: right;
-  font-size: 16px;
-  font-weight: 600;
-  line-height: 1.25;
-}
-
 @media (max-width: 640px) {
-  .home-role-switch {
-    padding: calc(env(safe-area-inset-top, 0px) + 8px)
-      max(20px, env(safe-area-inset-left, 0px))
-      8px
-      max(20px, env(safe-area-inset-right, 0px));
-  }
   main.min-h-screen { padding-bottom: env(safe-area-inset-bottom, 0px); }
   main.min-h-screen > .header-app {
     padding-top: calc(14px + env(safe-area-inset-top, 0px));
   }
-  .header-app,
-  .franja-logo {
+  .header-app {
     padding-inline: max(20px, env(safe-area-inset-left, 0px))
       max(20px, env(safe-area-inset-right, 0px));
   }

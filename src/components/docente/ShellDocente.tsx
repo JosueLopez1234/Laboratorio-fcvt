@@ -95,8 +95,8 @@ export default function ShellDocente({
             </Link>
           ))}
         </nav>
-        <Image className="dd-sidebar__footer" src="/uleam_white.png" alt="ULEAM" width={1834} height={1577} />
-        <Image className="dd-sidebar__footer-mini" src="/uleam_white.png" alt="ULEAM" width={1834} height={1577} />
+        <Image className="dd-sidebar__footer" src="/uleam_white.png" alt="ULEAM" width={1834} height={1577} loading="eager" />
+        <Image className="dd-sidebar__footer-mini" src="/uleam_white.png" alt="ULEAM" width={1834} height={1577} loading="eager" />
       </aside>
 
       <div className="dd-topbar">
