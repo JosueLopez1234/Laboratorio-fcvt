@@ -490,11 +490,18 @@ begin
   return new;
 end $$;
 
--- Nota: en la base actual esta funcion NO es SECURITY DEFINER.
--- Se conserva igual; revisar si un estudiante/docente puede consultar
--- prestamos por RLS al insertar una reserva.
-create or replace function public.validar_reserva_prestamo() returns trigger
-language plpgsql as $$
+-- Cambio: se marca como SECURITY DEFINER para que la validación pueda leer
+-- public.prestamos aunque el usuario que inserta/actualiza la reserva
+-- (docente o estudiante) no tenga permiso SELECT sobre prestamos por RLS.
+-- Sin esto, el EXISTS puede no "ver" el préstamo activo y dejar pasar un
+-- choque. Se fija search_path = public por seguridad.
+-- La lógica de negocio se conserva exactamente igual.
+create or replace function public.validar_reserva_prestamo()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
 begin
   if new.estado in ('pendiente','aprobada') and exists (
     select 1 from public.prestamos p
@@ -504,6 +511,42 @@ begin
   ) then
     raise exception 'El laboratorio está prestado a una entidad externa en ese horario';
   end if;
+  return new;
+end $$;
+
+-- Cambio: evita que un no técnico modifique campos de una reserva por API.
+-- La RLS ya limita el flujo normal, pero este trigger lo refuerza en BD:
+-- - no técnico: solo puede cambiar "estado" y únicamente de pendiente -> cancelada
+-- - técnico/admin: sin restricción (necesita aprobar/rechazar y otros ajustes)
+-- - auth.uid() null: permite actualizaciones internas (SQL admin/migraciones)
+-- No rompe: cancelar reserva desde la app ni aprobar/rechazar del técnico.
+create or replace function public.proteger_reserva_update()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+begin
+  -- Permite actualizaciones internas (sin sesión JWT), p. ej. SQL admin/migraciones.
+  if auth.uid() is null then
+    return new;
+  end if;
+
+  if public.es_tecnico() then
+    return new;
+  end if;
+
+  -- Cualquier cambio fuera de "estado" queda bloqueado para no técnicos.
+  if to_jsonb(new) - 'estado' is distinct from to_jsonb(old) - 'estado' then
+    raise exception 'No puedes modificar los datos de la reserva; solo puedes cancelarla.';
+  end if;
+
+  -- Si cambia estado, solo se permite pendiente -> cancelada.
+  if new.estado is distinct from old.estado then
+    if not (old.estado = 'pendiente' and new.estado = 'cancelada') then
+      raise exception 'Solo puedes cancelar una reserva pendiente (de pendiente a cancelada).';
+    end if;
+  end if;
+
   return new;
 end $$;
 
@@ -568,6 +611,9 @@ for each row execute function public.validar_reserva_especial();
 
 create trigger validar_reserva_prestamo before insert or update on public.reservas
 for each row execute function public.validar_reserva_prestamo();
+
+create trigger proteger_reserva_update before update on public.reservas
+for each row execute function public.proteger_reserva_update();
 
 create trigger avisar_reserva after insert or update on public.reservas
 for each row execute function public.avisar_reserva();
