@@ -630,6 +630,10 @@ for each row execute function public.validar_prestamo();
 create trigger avisar_prestamo after insert or update on public.prestamos
 for each row execute function public.avisar_prestamo();
 
+-- Push notifications (trigger): usa public.enviar_push() (ver función; sin secretos en repo).
+create trigger enviar_push after insert on public.notificaciones
+for each row execute function public.enviar_push();
+
 -- =====================================================================
 -- SEGURIDAD: Row Level Security en todas las tablas
 -- Sin una politica que lo permita, nadie puede leer ni escribir.
@@ -783,19 +787,37 @@ create policy "ver firmas" on storage.objects for select to authenticated
 -- PENDIENTES / VERIFICAR CONTRA SUPABASE
 -- =====================================================================
 
--- Push notifications: la base actual tiene un trigger `enviar_push` sobre
--- public.notificaciones que usa supabase_functions.http_request con una
--- clave Authorization embebida. NO se versiona el secreto aqui.
--- Crearlo desde el panel o con una clave segura (Vault / variable de entorno):
---
--- create trigger enviar_push after insert on public.notificaciones
--- for each row execute function supabase_functions.http_request(
---   'https://<project-ref>.supabase.co/functions/v1/enviar-push',
---   'POST',
---   '{"Content-type":"application/json","Authorization":"Bearer <SERVICE_ROLE_KEY>"}',
---   '{}',
---   '5000'
--- );
+-- Push notifications (Bloque F): trigger/función sin secretos en repo.
+-- La Edge Function enviar-push valida el header x-push-secret.
+-- El valor real del secreto se guarda en Vault (nombre: push_webhook_secret).
+-- Ver SQL de operación del Bloque F (no ejecutar contra Supabase desde aquí).
+create or replace function public.enviar_push()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_secret text;
+begin
+  select decrypted_secret
+    into v_secret
+  from vault.decrypted_secrets
+  where name = 'push_webhook_secret'
+  limit 1;
+
+  perform net.http_post(
+    url := 'https://rujgavkbzplnkswrueck.supabase.co/functions/v1/enviar-push',
+    headers := jsonb_build_object(
+      'Content-Type', 'application/json',
+      'x-push-secret', v_secret
+    ),
+    body := jsonb_build_object('record', to_jsonb(new))
+  );
+
+  return new;
+end;
+$$;
 
 -- =====================================================================
 -- DESPUES DE CREAR EL PRIMER USUARIO, vuelvelo administrador

@@ -1,4 +1,4 @@
-import { createClient } from "npm:@supabase/supabase-js@2";
+﻿import { createClient } from "npm:@supabase/supabase-js@2";
 import { SignJWT, importPKCS8 } from "npm:jose@5";
 
 const cuenta = JSON.parse(Deno.env.get("FIREBASE_SERVICE_ACCOUNT")!);
@@ -29,6 +29,12 @@ async function tokenGoogle() {
 }
 
 Deno.serve(async (req) => {
+  const esperado = Deno.env.get("PUSH_WEBHOOK_SECRET");
+  const recibido = req.headers.get("x-push-secret");
+  if (!esperado || recibido !== esperado) {
+    return new Response("no autorizado", { status: 401 });
+  }
+
   const { record } = await req.json(); // fila nueva de notificaciones
   const { data: disp } = await admin
     .from("dispositivos").select("token").eq("usuario_id", record.usuario_id);
