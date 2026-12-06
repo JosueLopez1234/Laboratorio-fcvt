@@ -112,6 +112,30 @@ export async function crearReserva(d: {
   if (error) throw error;
 }
 
+export type ReservaHoy = { lab: string; inicio: string; fin: string };
+
+/** Reserva aprobada del docente para hoy (si existe), para prellenar registros. */
+export async function cargarReservaAprobadaHoy(): Promise<ReservaHoy | null> {
+  const d = new Date();
+  const hoy = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const { data, error } = await supabase
+    .from("reservas")
+    .select("laboratorio_id, hora_inicio, hora_fin")
+    .eq("docente_id", await uid())
+    .eq("estado", "aprobada")
+    .eq("fecha", hoy)
+    .order("hora_inicio", { ascending: true })
+    .limit(1)
+    .maybeSingle();
+  if (error) throw error;
+  if (!data) return null;
+  return {
+    lab: String(data.laboratorio_id),
+    inicio: hhmm(data.hora_inicio),
+    fin: hhmm(data.hora_fin),
+  };
+}
+
 /** Avisa antes de enviar si el horario choca con una clase fija. Devuelve el mensaje o null. */
 export async function choqueConClase(lab: string, fecha: string, inicio: string, fin: string) {
   const dia = ((new Date(`${fecha}T00:00:00`).getDay() + 6) % 7) + 1;

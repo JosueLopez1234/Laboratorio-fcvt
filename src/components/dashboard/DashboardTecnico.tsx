@@ -2,13 +2,14 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Monitor, Package, Wrench, Eye, Check, X, Clock, ClipboardCheck } from "lucide-react";
+import { Monitor, Package, Wrench, Eye, Check, X, Clock, ClipboardCheck, ArrowLeftRight } from "lucide-react";
 import ShellDocente, { MENU_TECNICO, MENU_ADMIN } from "@/components/docente/ShellDocente";
 import {
   cargarSolicitudes, responderReserva, mensajeError, fechaLarga,
   type SolicitudTec,
 } from "@/lib/servicios/reservas";
 import { cargarMaterialTec, responderMaterial, type MaterialTec } from "@/lib/servicios/material";
+import { cargarPrestamos } from "@/lib/servicios/prestamos";
 import DetalleModal from "@/components/DetalleModal";
 import { contarPendientes } from "@/lib/notificaciones/pendientes";
 import { useAuth } from "@/lib/perfil/auth";
@@ -166,10 +167,16 @@ export default function DashboardTecnico() {
   const [ocupado, setOcupado] = useState<string | null>(null);
   const [filtro, setFiltro] = useState<Filtro>("todas");
   const [fallas, setFallas] = useState(0);
+  const [prestamosActivos, setPrestamosActivos] = useState(0);
 
   const cargarTodo = () =>
-    Promise.all([cargarSolicitudes(), cargarMaterialTec(), contarPendientes()])
-      .then(([s, m, c]) => { setItems(s); setMaterial(m); setFallas(c.fallas); })
+    Promise.all([cargarSolicitudes(), cargarMaterialTec(), contarPendientes(), cargarPrestamos()])
+      .then(([s, m, c, p]) => {
+        setItems(s);
+        setMaterial(m);
+        setFallas(c.fallas);
+        setPrestamosActivos(p.filter((x) => x.estado === "prestado").length);
+      })
       .catch((e) => setError(mensajeError(e)));
 
   useEffect(() => {
@@ -221,6 +228,7 @@ export default function DashboardTecnico() {
   const resumen = [
     { t: "Laboratorios", n: pendLab, icono: <Monitor size={20} /> },
     { t: "Material", n: pendMat, icono: <Package size={20} /> },
+    { t: "Préstamos", n: prestamosActivos, icono: <ArrowLeftRight size={20} /> },
     { t: "Fallas", n: fallas, icono: <Wrench size={20} /> },
   ];
   const porAtender = pendLab + pendMat + fallas;

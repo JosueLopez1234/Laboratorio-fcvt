@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Monitor, Check, ArrowLeft, ArrowRight, Save, TriangleAlert, X, Clock } from "lucide-react";
 import ShellDocente from "@/components/docente/ShellDocente";
@@ -7,7 +7,7 @@ import { Firma } from "@/components/layouts/ui";
 import { LABS } from "@/lib/types/datos";
 import { usePerfil } from "@/lib/perfil/perfil";
 import { registrarAcceso } from "@/lib/servicios/accesos";
-import { mensajeError } from "@/lib/servicios/reservas";
+import { cargarReservaAprobadaHoy, mensajeError } from "@/lib/servicios/reservas";
 import { subirFirma } from "@/lib/types/firmas";
 import { useConexion, mensajeSinRed } from "@/lib/servicios/conexion";
 
@@ -74,6 +74,24 @@ export default function IngresoSalida() {
   const [errorEnvio, setErrorEnvio] = useState("");
   const [enviando, setEnviando] = useState(false);
   const [enviado, setEnviado] = useState(false);
+
+  useEffect(() => {
+    let vivo = true;
+    cargarReservaAprobadaHoy()
+      .then((reserva) => {
+        if (!vivo || !reserva) return;
+        setDatos((prev) => ({
+          ...prev,
+          lab: prev.lab || reserva.lab,
+          entrada: prev.entrada || reserva.inicio,
+          salida: prev.salida || reserva.fin,
+        }));
+      })
+      .catch(() => {
+        // Sin reserva o sin conexión: el formulario queda editable con valores vacíos.
+      });
+    return () => { vivo = false; };
+  }, []);
 
   const set = (k: keyof Datos) =>
     (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {

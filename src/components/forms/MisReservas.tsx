@@ -57,7 +57,11 @@ function Tarjeta({
         <div className="dd-card__info">
           <h3 className="dd-card__name">{r.lab}</h3>
           <p className="dd-card__place">
-            {r.tipo === "especial" ? "Solicitud especial" : "Facultad de Ciencias de la Vida y Tecnología"}
+            {r.tipo === "examen"
+              ? "Examen"
+              : r.tipo === "especial"
+                ? "Solicitud especial"
+                : "Facultad de Ciencias de la Vida y Tecnología"}
           </p>
         </div>
         <span className="dd-badge">{BADGE[r.estado].i}{BADGE[r.estado].t}</span>
@@ -134,7 +138,7 @@ export default function MisReservas() {
       ["Horario", r.hora],
       ["Estudiantes", String(r.estudiantes)],
       ["Solicitante", r.solicitante],
-      ["Tipo", r.tipo === "especial" ? "Especial" : "Clase"],
+      ["Tipo", r.tipo === "examen" ? "Examen" : r.tipo === "especial" ? "Especial" : "Clase"],
       ["Estado", BADGE[r.estado].t],
     ];
     if (r.motivoEspecial) filas.push(["Motivo", r.motivoEspecial]);
