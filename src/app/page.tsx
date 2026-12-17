@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Image from "next/image";
+import DashboardAdmin from "@/components/dashboard/DashboardAdmin";
 import DashboardDocente from "@/components/dashboard/DashboardDocente";
 import DashboardEstudiante from "@/components/dashboard/Dashboardestudiante";
 import DashboardTecnico from "@/components/dashboard/DashboardTecnico";
@@ -29,5 +30,6 @@ export default function Home() {
   /* El rol sale de la base de datos (tabla perfiles), ya no de un selector. */
   if (perfil.rol === "docente") return <DashboardDocente />;
   if (perfil.rol === "estudiante") return <DashboardEstudiante />;
-  return <DashboardTecnico />; // tecnico y admin
+  if (perfil.rol === "admin") return <DashboardAdmin />;
+  return <DashboardTecnico />;
 }

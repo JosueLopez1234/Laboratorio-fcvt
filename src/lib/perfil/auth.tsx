@@ -6,7 +6,7 @@ import { supabase } from "@/lib/servicios/supabase";
 import { registrarPush, quitarPush } from "@/lib/notificaciones/push";
 
 export type RolApp = "estudiante" | "docente" | "tecnico" | "admin";
-export type Perfil = { id: string; nombre: string; rol: RolApp };
+export type Perfil = { id: string; nombre: string; rol: RolApp; activo: boolean };
 
 export const ETIQUETA_ROL: Record<RolApp, string> = {
   estudiante: "Estudiante",
@@ -75,16 +75,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (s) {
         const { data } = await supabase
           .from("perfiles")
-          .select("id, nombre, rol")
+          .select("id, nombre, rol, activo")
           .eq("id", s.user.id)
           .maybeSingle();
-        p = (data as Perfil | null) ?? null;
+        if (data) {
+          const row = data as { id: string; nombre: string; rol: RolApp; activo?: boolean | null };
+          p = { id: row.id, nombre: row.nombre, rol: row.rol, activo: row.activo !== false };
+        }
       }
       if (!activo) return;
       perfilRef.current = p;
       setPerfil(p);
       sincronizarRolTemporal(p);
-      if (p) void registrarPush();
+      if (p?.activo !== false) void registrarPush();
     };
 
     const { data: sub } = supabase.auth.onAuthStateChange((_evento, s) => {

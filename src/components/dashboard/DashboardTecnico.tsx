@@ -1,9 +1,9 @@
-"use client";
+﻿"use client";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Monitor, Package, Wrench, Eye, Check, X, Clock, ClipboardCheck, ArrowLeftRight } from "lucide-react";
-import ShellDocente, { MENU_TECNICO, MENU_ADMIN } from "@/components/docente/ShellDocente";
+import ShellDocente, { MENU_TECNICO } from "@/components/docente/ShellDocente";
 import {
   cargarSolicitudes, responderReserva, mensajeError, fechaLarga,
   type SolicitudTec,
@@ -12,7 +12,6 @@ import { cargarMaterialTec, responderMaterial, type MaterialTec } from "@/lib/se
 import { cargarPrestamos } from "@/lib/servicios/prestamos";
 import DetalleModal from "@/components/DetalleModal";
 import { contarPendientes } from "@/lib/notificaciones/pendientes";
-import { useAuth } from "@/lib/perfil/auth";
 
 type Estado = SolicitudTec["estado"];
 
@@ -113,9 +112,9 @@ function TarjetaMaterial({
         <span className="dd-badge">{e.i}{e.t}</span>
       </div>
       <ul className="tt-meta" style={{ listStyle: "none", padding: 0 }}>
-        {m.items.map((i) => <li key={i.material}>× {i.cantidad} {i.material}</li>)}
+        {m.items.map((i) => <li key={i.material}>Ã— {i.cantidad} {i.material}</li>)}
       </ul>
-      {m.justificacion && <p className="tt-meta">Justificación: {m.justificacion}</p>}
+      {m.justificacion && <p className="tt-meta">JustificaciÃ³n: {m.justificacion}</p>}
       <p className="tt-meta">Pedido el {m.fecha} por {m.docente} (Docente)</p>
       {est === "rechazado" && m.motivo && <p className="tt-meta">Motivo del rechazo: {m.motivo}</p>}
       <div className="dd-card__actions">
@@ -136,16 +135,16 @@ function TarjetaMaterial({
 
       {abierto && (
         <DetalleModal
-          titulo={`Material · Laboratorio ${m.lab}`}
+          titulo={`Material Â· Laboratorio ${m.lab}`}
           onClose={() => setAbierto(false)}
           filas={[
             ["Solicitante", `${m.docente} (Docente)`],
             ["Laboratorio", `Laboratorio ${m.lab}`],
             ["Carrera", m.carrera],
-            ["Período", m.periodo],
+            ["PerÃ­odo", m.periodo],
             ["Fecha", m.fecha],
-            ["Materiales", m.items.map((i) => `${i.cantidad} × ${i.material}`).join(", ") || "—"],
-            ["Justificación", m.justificacion ?? "Sin especificar"],
+            ["Materiales", m.items.map((i) => `${i.cantidad} Ã— ${i.material}`).join(", ") || "â€”"],
+            ["JustificaciÃ³n", m.justificacion ?? "Sin especificar"],
             ["Estado", e.t],
             ...(m.motivo ? [["Motivo del rechazo", m.motivo] as [string, string]] : []),
           ]}
@@ -156,9 +155,7 @@ function TarjetaMaterial({
 }
 
 export default function DashboardTecnico() {
-  const { perfil } = useAuth();
-  // El admin ve también "Usuarios" en el panel de servicios
-  const menu = perfil?.rol === "admin" ? MENU_ADMIN : MENU_TECNICO;
+  const menu = MENU_TECNICO;
 
   const [items, setItems] = useState<SolicitudTec[]>([]);
   const [material, setMaterial] = useState<MaterialTec[]>([]);
@@ -228,7 +225,7 @@ export default function DashboardTecnico() {
   const resumen = [
     { t: "Laboratorios", n: pendLab, icono: <Monitor size={20} /> },
     { t: "Material", n: pendMat, icono: <Package size={20} /> },
-    { t: "Préstamos", n: prestamosActivos, icono: <ArrowLeftRight size={20} /> },
+    { t: "PrÃ©stamos", n: prestamosActivos, icono: <ArrowLeftRight size={20} /> },
     { t: "Fallas", n: fallas, icono: <Wrench size={20} /> },
   ];
   const porAtender = pendLab + pendMat + fallas;
@@ -236,7 +233,7 @@ export default function DashboardTecnico() {
 
   return (
     <ShellDocente menu={menu}>
-      <h1 className="dd-title">¡Bienvenido!</h1>
+      <h1 className="dd-title">Â¡Bienvenido!</h1>
       <p className="dd-subtitle">Revisa las solicitudes y fallas de los laboratorios.</p>
 
       <section className="tt-stats" aria-label="Resumen de pendientes">
@@ -258,10 +255,10 @@ export default function DashboardTecnico() {
         ))}
       </section>
 
-      {/* Solo móvil */}
+      {/* Solo mÃ³vil */}
       <section className="dd-services">
         <h2 className="dd-section-title">Panel de servicios</h2>
-        <p className="dd-section-sub">¿Qué necesitas hacer?</p>
+        <p className="dd-section-sub">Â¿QuÃ© necesitas hacer?</p>
         <div className="dd-services__grid">
           {menu.map(({ href, t, i: Icon }) => (
             <Link key={href} href={href} className="dd-service">
@@ -292,7 +289,7 @@ export default function DashboardTecnico() {
         {error && <p className="ss-error" role="alert">{error}</p>}
 
         {cargando ? (
-          <p className="dd-section-sub" style={{ marginTop: 14 }}>Cargando solicitudes…</p>
+          <p className="dd-section-sub" style={{ marginTop: 14 }}>Cargando solicitudesâ€¦</p>
         ) : !hayAlgo ? (
           <div className="dd-empty" role="status">
             <span className="dd-empty__icon"><ClipboardCheck size={28} /></span>
@@ -300,7 +297,7 @@ export default function DashboardTecnico() {
             <p className="dd-empty__text">
               {items.length + material.length > 0
                 ? "No hay solicitudes con este estado."
-                : "Cuando un docente o estudiante envíe algo, aparecerá aquí."}
+                : "Cuando un docente o estudiante envÃ­e algo, aparecerÃ¡ aquÃ­."}
             </p>
           </div>
         ) : (

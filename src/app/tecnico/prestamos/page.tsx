@@ -1,9 +1,9 @@
-"use client";
+﻿"use client";
 
 import { useEffect, useState } from "react";
 import { Monitor, Package, Check, X, Clock, Plus, ClipboardCheck, Barcode } from "lucide-react";
 import ShellDocente, { MENU_TECNICO } from "@/components/docente/ShellDocente";
-import { LABS } from "@/lib/types/datos";
+import { cargarLaboratorios } from "@/lib/servicios/laboratorios";
 import { cargarHorarios, type Bloque } from "@/lib/types/horarios";
 import { mensajeError, fechaLarga, cargarOcupacionFecha, type OcupacionDia } from "@/lib/servicios/reservas";
 import {
@@ -31,10 +31,10 @@ const BADGE: Record<EstadoPrestamo, { t: string; i: React.ReactNode }> = {
 };
 
 const NOMBRE_ROL: Record<string, string> = {
-  estudiante: "Estudiante", docente: "Docente", tecnico: "Técnico", admin: "Administrador",
+  estudiante: "Estudiante", docente: "Docente", tecnico: "TÃ©cnico", admin: "Administrador",
 };
 
-const MSG_FINDE = "La ULEAM no atiende sábados ni domingos. Elige un día de lunes a viernes.";
+const MSG_FINDE = "La ULEAM no atiende sÃ¡bados ni domingos. Elige un dÃ­a de lunes a viernes.";
 
 const hoyISO = () => {
   const d = new Date();
@@ -77,8 +77,8 @@ function Grupo({
 function validar(d: Datos): Errores {
   const e: Errores = {};
   if (!d.solicitante.trim()) e.solicitante = "Escribe el nombre de quien recibe.";
-  if (!d.institucion.trim()) e.institucion = "Indica la institución o entidad.";
-  if (d.correo.trim() && !CORREO_OK.test(d.correo.trim())) e.correo = "Escribe un correo válido.";
+  if (!d.institucion.trim()) e.institucion = "Indica la instituciÃ³n o entidad.";
+  if (d.correo.trim() && !CORREO_OK.test(d.correo.trim())) e.correo = "Escribe un correo vÃ¡lido.";
   if (!d.fecha) e.fecha = "Indica la fecha.";
   else if (d.fecha < hoyISO()) e.fecha = "La fecha no puede ser anterior a hoy.";
   else if (d.tipo === "laboratorio" && esFinDeSemana(d.fecha)) e.fecha = MSG_FINDE;
@@ -88,7 +88,7 @@ function validar(d: Datos): Errores {
     else if (d.inicio && d.fin <= d.inicio) e.fin = "La hora de fin debe ser posterior a la de inicio.";
     if (!d.lab) e.lab = "Elige el laboratorio.";
   } else {
-    if (!d.detalle.trim()) e.detalle = "Describe qué equipos se prestan.";
+    if (!d.detalle.trim()) e.detalle = "Describe quÃ© equipos se prestan.";
     if (d.inicio && d.fin && d.fin <= d.inicio) e.fin = "La hora de fin debe ser posterior a la de inicio.";
   }
   return e;
@@ -110,6 +110,7 @@ export default function Prestamos() {
   const [obs, setObs] = useState("");
   const [horarios, setHorarios] = useState<Record<string, Bloque[][]>>({});
   const [ocupados, setOcupados] = useState<OcupacionDia[]>([]);
+  const [labs, setLabs] = useState<string[]>([]);
   const [errorOcupacion, setErrorOcupacion] = useState("");
   const [vinculo, setVinculo] = useState<PerfilBasico | null>(null);
   const [codigos, setCodigos] = useState<string[]>([]);
@@ -125,6 +126,7 @@ export default function Prestamos() {
       .catch((e) => setError(mensajeError(e)))
       .finally(() => setCargando(false));
     cargarHorarios().then(setHorarios).catch(() => {});
+    cargarLaboratorios(true).then((d) => setLabs(d.map((x) => x.id))).catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -145,7 +147,7 @@ export default function Prestamos() {
       });
   }, [datos.fecha, formAbierto, items]);
 
-  // Si el correo escrito pertenece a un usuario de la app, se muestra el vínculo
+  // Si el correo escrito pertenece a un usuario de la app, se muestra el vÃ­nculo
   useEffect(() => {
     const c = datos.correo.trim().toLowerCase();
     if (!CORREO_OK.test(c)) {
@@ -158,7 +160,7 @@ export default function Prestamos() {
         .then((p) => {
           if (!vigente) return;
           setVinculo(p);
-          // si "Quién recibe" está vacío, se completa con el nombre del usuario
+          // si "QuiÃ©n recibe" estÃ¡ vacÃ­o, se completa con el nombre del usuario
           if (p && p.nombre) setDatos((d) => (d.solicitante.trim() ? d : { ...d, solicitante: p.nombre }));
         })
         .catch(() => { if (vigente) setVinculo(null); });
@@ -228,9 +230,9 @@ export default function Prestamos() {
     }
     const er = validar(datos);
     if (datos.tipo === "laboratorio" && datos.lab && estadoLab(datos.lab) === "ocupado")
-      er.lab = `El Laboratorio ${datos.lab} está ocupado en ese horario.`;
+      er.lab = `El Laboratorio ${datos.lab} estÃ¡ ocupado en ese horario.`;
     if (datos.tipo === "laboratorio" && datos.fecha && !esFinDeSemana(datos.fecha) && errorOcupacion)
-      er.lab = "No se pudo verificar la ocupación de los laboratorios. Intenta de nuevo.";
+      er.lab = "No se pudo verificar la ocupaciÃ³n de los laboratorios. Intenta de nuevo.";
     setErrores(er);
     if (Object.keys(er).length) return;
     setGuardando(true);
@@ -272,27 +274,27 @@ export default function Prestamos() {
 
   return (
     <ShellDocente menu={MENU_TECNICO}>
-      <h1 className="dd-title">Préstamos externos</h1>
+      <h1 className="dd-title">PrÃ©stamos externos</h1>
       <p className="dd-subtitle">Registra los laboratorios y equipos que se prestan a personas o instituciones externas.</p>
 
       <section className="dd-reservas">
         <div className="dd-reservas__head">
-          <h2 className="dd-section-title">Préstamos</h2>
+          <h2 className="dd-section-title">PrÃ©stamos</h2>
           <button type="button" className="ss-btn ss-btn--primary" onClick={() => setFormAbierto((v) => !v)}>
-            <Plus size={16} /> {formAbierto ? "Cerrar formulario" : "Nuevo préstamo"}
+            <Plus size={16} /> {formAbierto ? "Cerrar formulario" : "Nuevo prÃ©stamo"}
           </button>
         </div>
 
         {formAbierto && (
           <form className="ss-card" onSubmit={guardar} noValidate>
-            <h3 className="ss-legend">Datos del préstamo</h3>
+            <h3 className="ss-legend">Datos del prÃ©stamo</h3>
 
             <div className="ss-row">
-              <Grupo id="solicitante" label="Quién recibe" error={errores.solicitante}>
+              <Grupo id="solicitante" label="QuiÃ©n recibe" error={errores.solicitante}>
                 <input className="input" {...attrs("solicitante")} value={datos.solicitante}
                   onChange={set("solicitante")} placeholder="Nombres y apellidos" />
               </Grupo>
-              <Grupo id="institucion" label="Institución / entidad" error={errores.institucion}>
+              <Grupo id="institucion" label="InstituciÃ³n / entidad" error={errores.institucion}>
                 <input className="input" {...attrs("institucion")} value={datos.institucion}
                   onChange={set("institucion")} placeholder="Ej: Colegio Eloy Alfaro" />
               </Grupo>
@@ -306,27 +308,27 @@ export default function Prestamos() {
                 {vinculo && (
                   <p className="dd-section-sub" style={{ marginTop: 6, color: "var(--dd-ok-fg)" }} role="status">
                     Cuenta vinculada: {vinculo.nombre || "usuario"} ({NOMBRE_ROL[vinculo.rol] ?? vinculo.rol}).
-                    Recibirá avisos de este préstamo.
+                    RecibirÃ¡ avisos de este prÃ©stamo.
                   </p>
                 )}
                 {!vinculo && CORREO_OK.test(datos.correo.trim()) && (
                   <p className="dd-section-sub" style={{ marginTop: 6 }}>
-                    Ese correo no tiene cuenta en la app. Se guardará solo como dato de contacto.
+                    Ese correo no tiene cuenta en la app. Se guardarÃ¡ solo como dato de contacto.
                   </p>
                 )}
               </Grupo>
-              <Grupo id="contacto" label="Teléfono / otro contacto (opcional)">
+              <Grupo id="contacto" label="TelÃ©fono / otro contacto (opcional)">
                 <input className="input" id="contacto" value={datos.contacto}
                   onChange={set("contacto")} placeholder="Ej: 0991234567" />
               </Grupo>
             </div>
 
             <div className="ss-group" role="radiogroup" aria-labelledby="tipo-label">
-              <span id="tipo-label" className="ss-label">¿Qué se presta?</span>
+              <span id="tipo-label" className="ss-label">Â¿QuÃ© se presta?</span>
               <div className="ss-labs">
                 {([
                   ["laboratorio", "Un laboratorio", "Uso del espacio", <Monitor key="a" size={18} />],
-                  ["equipos", "Equipos", "Cables, proyector, PCs…", <Package key="b" size={18} />],
+                  ["equipos", "Equipos", "Cables, proyector, PCsâ€¦", <Package key="b" size={18} />],
                 ] as const).map(([v, nombre, meta, icono]) => (
                   <button
                     key={v} type="button" role="radio" aria-checked={datos.tipo === v}
@@ -364,12 +366,12 @@ export default function Prestamos() {
                     ? "Elige una fecha de lunes a viernes para seleccionar un laboratorio."
                     : hayRango
                       ? "Los laboratorios ocupados en ese horario no se pueden seleccionar."
-                      : "Indica fecha y horas para ver qué laboratorios están libres."}
+                      : "Indica fecha y horas para ver quÃ© laboratorios estÃ¡n libres."}
                 </p>
                 {errorOcupacion && <p className="ss-error" role="alert">{errorOcupacion}</p>}
                 <div className="ss-labs">
-                  {LABS.map((l: string | number) => {
-                    const id = String(l);
+                  {labs.map((l) => {
+                    const id = l;
                     const activo = datos.lab === id;
                     const estado = estadoLab(id);
                     const bloqueado = estado === "ocupado" || finde || (!!datos.fecha && !finde && !!errorOcupacion);
@@ -412,12 +414,12 @@ export default function Prestamos() {
             >
               <textarea className="input" rows={2} {...attrs("detalle")} value={datos.detalle}
                 onChange={set("detalle")}
-                placeholder={datos.tipo === "equipos" ? "Ej: 1 proyector, 2 cables HDMI" : "Ej: Capacitación para 30 personas"} />
+                placeholder={datos.tipo === "equipos" ? "Ej: 1 proyector, 2 cables HDMI" : "Ej: CapacitaciÃ³n para 30 personas"} />
             </Grupo>
 
             {datos.tipo === "equipos" && (
               <div className="ss-group">
-                <label htmlFor="codigo-bien" className="ss-label">Códigos de los bienes (opcional)</label>
+                <label htmlFor="codigo-bien" className="ss-label">CÃ³digos de los bienes (opcional)</label>
                 <input
                   id="codigo-bien" className="input" value={codigoTxt}
                   onChange={(e) => setCodigoTxt(e.target.value)}
@@ -425,7 +427,7 @@ export default function Prestamos() {
                     if (e.key === "Enter" || e.key === ",") { e.preventDefault(); agregarCodigo(codigoTxt); }
                   }}
                   onBlur={() => codigoTxt.trim() && agregarCodigo(codigoTxt)}
-                  placeholder="Escribe el código y pulsa Enter"
+                  placeholder="Escribe el cÃ³digo y pulsa Enter"
                 />
                 {codigos.length > 0 && (
                   <ul style={{ display: "grid", gap: 6, marginTop: 8, padding: 0, listStyle: "none" }}>
@@ -437,10 +439,10 @@ export default function Prestamos() {
                           <span>
                             <strong>{c}</strong>
                             {b === undefined
-                              ? " · buscando…"
+                              ? " Â· buscandoâ€¦"
                               : b
-                                ? ` · ${b.detalle}${b.marca ? ` (${b.marca})` : ""}`
-                                : " · no está en el inventario"}
+                                ? ` Â· ${b.detalle}${b.marca ? ` (${b.marca})` : ""}`
+                                : " Â· no estÃ¡ en el inventario"}
                           </span>
                           <button type="button" className="ss-link" onClick={() => quitarCodigo(c)} aria-label={`Quitar ${c}`}>
                             Quitar
@@ -455,7 +457,7 @@ export default function Prestamos() {
 
             <Grupo id="motivo" label="Motivo (opcional)">
               <input className="input" id="motivo" value={datos.motivo} onChange={set("motivo")}
-                placeholder="Ej: Convenio de vinculación" />
+                placeholder="Ej: Convenio de vinculaciÃ³n" />
             </Grupo>
 
             {sinRed && <p className="ss-error" role="status">{mensajeSinRed(conexion)}</p>}
@@ -471,14 +473,14 @@ export default function Prestamos() {
                   type="submit" className="ss-btn ss-btn--primary"
                   disabled={guardando || sinRed} style={estiloSinRed}
                 >
-                  <Check size={16} /> {guardando ? "Guardando…" : sinRed ? "Sin conexión" : "Registrar préstamo"}
+                  <Check size={16} /> {guardando ? "Guardandoâ€¦" : sinRed ? "Sin conexiÃ³n" : "Registrar prÃ©stamo"}
                 </button>
               </div>
             </div>
           </form>
         )}
 
-        <div className="dd-chips" role="tablist" aria-label="Filtrar préstamos">
+        <div className="dd-chips" role="tablist" aria-label="Filtrar prÃ©stamos">
           {FILTROS.map((f) => (
             <button key={f.id} role="tab" aria-selected={filtro === f.id}
               className={`dd-chip ${filtro === f.id ? "is-active" : ""}`}
@@ -491,13 +493,13 @@ export default function Prestamos() {
         {!formAbierto && error && <p className="ss-error" role="alert">{error}</p>}
 
         {cargando ? (
-          <p className="dd-section-sub" style={{ marginTop: 14 }}>Cargando préstamos…</p>
+          <p className="dd-section-sub" style={{ marginTop: 14 }}>Cargando prÃ©stamosâ€¦</p>
         ) : visibles.length === 0 ? (
           <div className="dd-empty" role="status">
             <span className="dd-empty__icon"><ClipboardCheck size={28} /></span>
-            <p className="dd-empty__title">No hay préstamos</p>
+            <p className="dd-empty__title">No hay prÃ©stamos</p>
             <p className="dd-empty__text">
-              {items.length > 0 ? "No hay préstamos con este estado." : "Cuando registres un préstamo, aparecerá aquí."}
+              {items.length > 0 ? "No hay prÃ©stamos con este estado." : "Cuando registres un prÃ©stamo, aparecerÃ¡ aquÃ­."}
             </p>
           </div>
         ) : (
@@ -512,7 +514,7 @@ export default function Prestamos() {
                     </span>
                     <div className="dd-card__info">
                       <h3 className="dd-card__name">
-                        {p.tipo === "laboratorio" ? `Laboratorio ${p.lab}` : "Préstamo de equipos"}
+                        {p.tipo === "laboratorio" ? `Laboratorio ${p.lab}` : "PrÃ©stamo de equipos"}
                       </h3>
                       <p className="dd-card__place">{p.institucion}, recibe {p.solicitante}</p>
                     </div>
@@ -522,17 +524,17 @@ export default function Prestamos() {
                   <p className="tt-meta">
                     {fechaLarga(p.fecha)}
                     {p.inicio && p.fin ? `, ${p.inicio} - ${p.fin}` : ""}
-                    {p.contacto ? ` · Contacto: ${p.contacto}` : ""}
+                    {p.contacto ? ` Â· Contacto: ${p.contacto}` : ""}
                   </p>
                   {p.correo && (
                     <p className="tt-meta">
                       <strong>Correo:</strong> {p.correo}
-                      {p.solicitanteId ? " · Cuenta vinculada (recibe avisos)" : ""}
+                      {p.solicitanteId ? " Â· Cuenta vinculada (recibe avisos)" : ""}
                     </p>
                   )}
                   {p.detalle && <p className="tt-meta"><strong>Detalle:</strong> {p.detalle}</p>}
                   {p.bienesCodigos.length > 0 && (
-                    <p className="tt-meta"><strong>Códigos:</strong> {p.bienesCodigos.join(", ")}</p>
+                    <p className="tt-meta"><strong>CÃ³digos:</strong> {p.bienesCodigos.join(", ")}</p>
                   )}
                   {p.motivo && <p className="tt-meta"><strong>Motivo:</strong> {p.motivo}</p>}
                   {p.obsDevolucion && <p className="tt-meta"><strong>Al cerrar:</strong> {p.obsDevolucion}</p>}
@@ -541,7 +543,7 @@ export default function Prestamos() {
                     <div className="dd-card__actions" style={{ justifyContent: "flex-end" }}>
                       <div className="tt-btns">
                         <button className="dd-btn dd-btn--danger" onClick={() => { setCerrando(p.id); setObs(""); }}>
-                          <Check /> Cerrar préstamo
+                          <Check /> Cerrar prÃ©stamo
                         </button>
                       </div>
                     </div>
@@ -549,16 +551,16 @@ export default function Prestamos() {
 
                   {abierto && (
                     <div className="tt-reject">
-                      <label htmlFor={`obs-${p.id}`} className="ss-label">Observación al cerrar (opcional)</label>
+                      <label htmlFor={`obs-${p.id}`} className="ss-label">ObservaciÃ³n al cerrar (opcional)</label>
                       <textarea id={`obs-${p.id}`} className="input" rows={2} value={obs}
                         onChange={(e) => setObs(e.target.value)}
-                        placeholder="Ej: Se devolvió completo, sin daños" />
+                        placeholder="Ej: Se devolviÃ³ completo, sin daÃ±os" />
                       {sinRed && <p className="ss-error" role="status">{mensajeSinRed(conexion)}</p>}
                       <div className="tt-btns">
                         <button className="dd-btn dd-btn--ghost" onClick={() => setCerrando(null)}>Volver</button>
                         <button className="dd-btn dd-btn--danger" disabled={sinRed} style={estiloSinRed}
                           onClick={() => cerrar(p.id, "cancelado")}>
-                          <X /> Cancelar préstamo
+                          <X /> Cancelar prÃ©stamo
                         </button>
                         <button className="dd-btn dd-btn--primary" disabled={sinRed} style={estiloSinRed}
                           onClick={() => cerrar(p.id, "devuelto")}>

@@ -1,9 +1,9 @@
-"use client";
+﻿"use client";
 
 import { Fragment, useEffect, useState } from "react";
 import { CalendarX } from "lucide-react";
 import ShellDocente, { MENU_TECNICO } from "@/components/docente/ShellDocente";
-import { LABS } from "@/lib/types/datos";
+import { cargarLaboratorios } from "@/lib/servicios/laboratorios";
 import { DIAS, HORA_INICIO, cargarHorarios, type Bloque } from "@/lib/types/horarios";
 import { cargarReservasHoy, mensajeError, type OcupacionHoy } from "@/lib/servicios/reservas";
 
@@ -24,7 +24,8 @@ const tono = (materia: string) =>
 const hh = (h: number) => `${String(h).padStart(2, "0")}:00`;
 
 export default function Horarios() {
-  const [lab, setLab] = useState(LABS[0]);
+  const [labs, setLabs] = useState<string[]>([]);
+  const [lab, setLab] = useState("");
   const [diaMovil, setDiaMovil] = useState(0);
   const [hoy, setHoy] = useState(-1); // 0 = lunes ... 4 = viernes
   const [datos, setDatos] = useState<Record<string, Bloque[][]>>({});
@@ -43,6 +44,11 @@ export default function Horarios() {
   }, []);
 
   useEffect(() => {
+    cargarLaboratorios(true).then((d) => {
+      const ids = d.map((x) => x.id);
+      setLabs(ids);
+      setLab((prev) => (prev && ids.includes(prev) ? prev : (ids[0] ?? "")));
+    }).catch(() => {});
     cargarHorarios()
       .then(setDatos)
       .catch(() => setError("No se pudieron cargar los horarios."))
@@ -79,7 +85,7 @@ export default function Horarios() {
   const esActual = (d: number, ini: number, fin: number) =>
     d === diaHoy && horaDec >= ini && horaDec < fin;
 
-  // Ocupación de un laboratorio ahora mismo (clase fija o reserva aprobada)
+  // OcupaciÃ³n de un laboratorio ahora mismo (clase fija o reserva aprobada)
   const ocupacionAhora = (l: string) => {
     if (!ahora) return null;
     const clase =
@@ -101,7 +107,7 @@ export default function Horarios() {
 
       <section className="dd-reservas">
         <div className="dd-chips" role="tablist" aria-label="Elegir laboratorio">
-          {LABS.map((l) => (
+          {labs.map((l) => (
             <button
               key={l} role="tab" aria-selected={lab === l}
               className={`dd-chip ${lab === l ? "is-active" : ""}`}
@@ -142,9 +148,9 @@ export default function Horarios() {
 
         {error && <p className="ss-error" role="alert">{error}</p>}
         {errorOcupacion && <p className="ss-error" role="alert">{errorOcupacion}</p>}
-        {cargando && <p className="dd-section-sub" style={{ marginTop: 10 }}>Cargando horarios…</p>}
+        {cargando && <p className="dd-section-sub" style={{ marginTop: 10 }}>Cargando horariosâ€¦</p>}
 
-        {/* ---------- Escritorio y tablet: cuadrícula semanal ---------- */}
+        {/* ---------- Escritorio y tablet: cuadrÃ­cula semanal ---------- */}
         <div className="mt-3 hidden overflow-x-auto md:block">
           <div
             className="grid min-w-[880px] overflow-hidden"
@@ -238,9 +244,9 @@ export default function Horarios() {
           </div>
         </div>
 
-        {/* ---------- Móvil: un día a la vez ---------- */}
+        {/* ---------- MÃ³vil: un dÃ­a a la vez ---------- */}
         <div className="md:hidden">
-          <div className="dd-chips" role="tablist" aria-label="Elegir día">
+          <div className="dd-chips" role="tablist" aria-label="Elegir dÃ­a">
             {DIAS.map((d, i) => (
               <button
                 key={d} role="tab" aria-selected={diaMovil === i}
@@ -255,8 +261,8 @@ export default function Horarios() {
           {semana[diaMovil].length === 0 ? (
             <div className="dd-empty" role="status">
               <span className="dd-empty__icon"><CalendarX size={28} /></span>
-              <p className="dd-empty__title">Sin clases este día</p>
-              <p className="dd-empty__text">El laboratorio está libre todo el día.</p>
+              <p className="dd-empty__title">Sin clases este dÃ­a</p>
+              <p className="dd-empty__text">El laboratorio estÃ¡ libre todo el dÃ­a.</p>
             </div>
           ) : (
             <ul className="dd-list">

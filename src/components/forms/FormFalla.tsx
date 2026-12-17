@@ -1,19 +1,20 @@
-"use client";
-import { useState } from "react";
+﻿"use client";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Monitor, Check, ArrowLeft, ArrowRight, Send } from "lucide-react";
 import ShellDocente, { type ItemMenu } from "@/components/docente/ShellDocente";
-import { LABS, CARRERAS, PERIODOS } from "@/lib/types/datos";
+import { CARRERAS, PERIODOS } from "@/lib/types/datos";
+import { cargarLaboratorios } from "@/lib/servicios/laboratorios";
 import { crearFalla } from "@/lib/servicios/fallas";
 import { mensajeError } from "@/lib/servicios/reservas";
 import { usePerfil } from "@/lib/perfil/perfil";
 import { useConexion, mensajeSinRed } from "@/lib/servicios/conexion";
 
-const PASOS = ["Equipo", "Falla", "Revisión"];
+const PASOS = ["Equipo", "Falla", "RevisiÃ³n"];
 
 const FALLAS = [
   "No enciende", "Pantalla azul", "Sin acceso a internet",
-  "Mouse/teclado no responde", "Computadora hackeada", "Daño físico visible",
+  "Mouse/teclado no responde", "Computadora hackeada", "DaÃ±o fÃ­sico visible",
   "Problema con proyector o pantalla", "Otros",
 ];
 
@@ -27,7 +28,7 @@ const hoyISO = () => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
 const formatoFecha = (iso: string) => {
-  if (!iso) return "—";
+  if (!iso) return "â€”";
   const [y, m, d] = iso.split("-");
   return `${d}/${m}/${y}`;
 };
@@ -71,6 +72,11 @@ export default function FormFalla({ menu }: { menu?: ItemMenu[] }) {
   const [enviado, setEnviado] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [errorEnvio, setErrorEnvio] = useState("");
+  const [labs, setLabs] = useState<string[]>([]);
+
+  useEffect(() => {
+    cargarLaboratorios(true).then((d) => setLabs(d.map((x) => x.id))).catch(() => {});
+  }, []);
 
   const set = (k: keyof Datos) =>
     (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
@@ -88,8 +94,8 @@ export default function FormFalla({ menu }: { menu?: ItemMenu[] }) {
     if (p === 0) {
       if (!datos.fecha) e.fecha = "Indica la fecha de la falla.";
       else if (datos.fecha > hoyISO()) e.fecha = "La fecha no puede ser futura.";
-      if (!datos.lab) e.lab = "Elige el laboratorio donde está el equipo.";
-      if (!datos.equipo.trim()) e.equipo = "Indica el número del equipo.";
+      if (!datos.lab) e.lab = "Elige el laboratorio donde estÃ¡ el equipo.";
+      if (!datos.equipo.trim()) e.equipo = "Indica el nÃºmero del equipo.";
     }
     if (p === 1) {
       if (tipos.length === 0) e.tipos = "Elige al menos un tipo de falla.";
@@ -158,7 +164,7 @@ export default function FormFalla({ menu }: { menu?: ItemMenu[] }) {
           <span className="ss-done__icon"><Check size={30} strokeWidth={3} /></span>
           <h1 className="ss-done__title">Reporte enviado</h1>
           <p className="ss-done__text">
-            Registramos la falla del equipo {datos.equipo} en {aula}. El técnico la revisará.
+            Registramos la falla del equipo {datos.equipo} en {aula}. El tÃ©cnico la revisarÃ¡.
           </p>
           <div className="ss-actions ss-actions--center">
             <button type="button" className="ss-btn ss-btn--ghost" onClick={nuevo}>Reportar otra falla</button>
@@ -172,7 +178,7 @@ export default function FormFalla({ menu }: { menu?: ItemMenu[] }) {
   return (
     <ShellDocente menu={menu}>
       <h1 className="dd-title">Reportar incidencia</h1>
-      <p className="dd-subtitle">Completa los 3 pasos y el técnico revisará el equipo.</p>
+      <p className="dd-subtitle">Completa los 3 pasos y el tÃ©cnico revisarÃ¡ el equipo.</p>
 
       <div className="ss-card">
         <ol className="ss-steps ss-steps--3" aria-label="Progreso del reporte">
@@ -191,7 +197,7 @@ export default function FormFalla({ menu }: { menu?: ItemMenu[] }) {
         <form onSubmit={enviar} noValidate>
           {/* Paso 1 */}
           <fieldset className="ss-fieldset" hidden={paso !== 0}>
-            <legend className="ss-legend">¿Dónde está el equipo?</legend>
+            <legend className="ss-legend">Â¿DÃ³nde estÃ¡ el equipo?</legend>
 
             <div className="ss-row">
               <Grupo id="nombre" label="Nombres y apellidos">
@@ -208,8 +214,8 @@ export default function FormFalla({ menu }: { menu?: ItemMenu[] }) {
             <div className="ss-group" role="radiogroup" aria-labelledby="lab-label">
               <span id="lab-label" className="ss-label">Laboratorio del equipo</span>
               <div className="ss-labs">
-                {LABS.map((l: string | number) => {
-                  const id = String(l);
+                {labs.map((l) => {
+                  const id = l;
                   const activo = datos.lab === id;
                   return (
                     <button
@@ -233,7 +239,7 @@ export default function FormFalla({ menu }: { menu?: ItemMenu[] }) {
               {errores.lab && <p className="ss-error" role="alert">{errores.lab}</p>}
             </div>
 
-            <Grupo id="equipo" label="PC N.º / equipo" error={errores.equipo}>
+            <Grupo id="equipo" label="PC N.Âº / equipo" error={errores.equipo}>
               <input
                 className="input" {...attrs("equipo")} value={datos.equipo}
                 onChange={set("equipo")} placeholder="Ej: PC-12"
@@ -246,7 +252,7 @@ export default function FormFalla({ menu }: { menu?: ItemMenu[] }) {
                   {CARRERAS.map((c: string) => <option key={c}>{c}</option>)}
                 </select>
               </Grupo>
-              <Grupo id="periodo" label="Período académico">
+              <Grupo id="periodo" label="PerÃ­odo acadÃ©mico">
                 <select className="input" id="periodo" value={datos.periodo} onChange={set("periodo")}>
                   {PERIODOS.map((p: string) => <option key={p}>{p}</option>)}
                 </select>
@@ -256,9 +262,9 @@ export default function FormFalla({ menu }: { menu?: ItemMenu[] }) {
 
           {/* Paso 2 */}
           <fieldset className="ss-fieldset" hidden={paso !== 1}>
-            <legend className="ss-legend">¿Qué falla tiene?</legend>
+            <legend className="ss-legend">Â¿QuÃ© falla tiene?</legend>
             <div className="ss-group">
-              <span id="tipos-label" className="ss-label">Puedes elegir más de una</span>
+              <span id="tipos-label" className="ss-label">Puedes elegir mÃ¡s de una</span>
               <div className="ss-mats" role="group" aria-labelledby="tipos-label">
                 {FALLAS.map((t) => {
                   const activo = tipos.includes(t);
@@ -280,7 +286,7 @@ export default function FormFalla({ menu }: { menu?: ItemMenu[] }) {
 
             <Grupo
               id="descripcion"
-              label={tipos.includes("Otros") ? "Descripción del problema" : "Descripción del problema (opcional)"}
+              label={tipos.includes("Otros") ? "DescripciÃ³n del problema" : "DescripciÃ³n del problema (opcional)"}
               error={errores.descripcion}
             >
               <textarea
@@ -300,12 +306,12 @@ export default function FormFalla({ menu }: { menu?: ItemMenu[] }) {
                 <button type="button" className="ss-link" onClick={() => ir(0)}>Editar</button>
               </div>
               <dl className="ss-sum__list">
-                <Fila k="Reportado por" v={nombre || "—"} />
+                <Fila k="Reportado por" v={nombre || "â€”"} />
                 <Fila k="Fecha" v={formatoFecha(datos.fecha)} />
-                <Fila k="Laboratorio" v={aula || "—"} />
-                <Fila k="Equipo" v={datos.equipo || "—"} />
+                <Fila k="Laboratorio" v={aula || "â€”"} />
+                <Fila k="Equipo" v={datos.equipo || "â€”"} />
                 <Fila k="Carrera" v={datos.carrera} />
-                <Fila k="Período" v={datos.periodo} />
+                <Fila k="PerÃ­odo" v={datos.periodo} />
               </dl>
             </section>
 
@@ -315,8 +321,8 @@ export default function FormFalla({ menu }: { menu?: ItemMenu[] }) {
                 <button type="button" className="ss-link" onClick={() => ir(1)}>Editar</button>
               </div>
               <dl className="ss-sum__list">
-                <Fila k="Tipo" v={tipos.join(", ") || "—"} />
-                <Fila k="Descripción" v={datos.descripcion.trim() || "Sin especificar"} />
+                <Fila k="Tipo" v={tipos.join(", ") || "â€”"} />
+                <Fila k="DescripciÃ³n" v={datos.descripcion.trim() || "Sin especificar"} />
               </dl>
             </section>
           </fieldset>
@@ -331,7 +337,7 @@ export default function FormFalla({ menu }: { menu?: ItemMenu[] }) {
             <div className="ss-actions__nav">
               {paso > 0 && (
                 <button type="button" className="ss-btn ss-btn--ghost" onClick={() => ir(paso - 1)}>
-                  <ArrowLeft size={16} /> Atrás
+                  <ArrowLeft size={16} /> AtrÃ¡s
                 </button>
               )}
               {paso < 2 ? (
@@ -345,7 +351,7 @@ export default function FormFalla({ menu }: { menu?: ItemMenu[] }) {
                   disabled={enviando || sinRed}
                   style={sinRed ? { opacity: 0.5, cursor: "not-allowed" } : undefined}
                 >
-                  <Send size={16} /> {enviando ? "Enviando…" : sinRed ? "Sin conexión" : "Enviar reporte"}
+                  <Send size={16} /> {enviando ? "Enviandoâ€¦" : sinRed ? "Sin conexiÃ³n" : "Enviar reporte"}
                 </button>
               )}
             </div>

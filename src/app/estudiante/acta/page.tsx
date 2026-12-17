@@ -1,26 +1,27 @@
-"use client";
-import { useRef, useState } from "react";
+﻿"use client";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Check, ArrowLeft, ArrowRight, Send, Plus, X, Monitor } from "lucide-react";
 import ShellDocente, { MENU_ESTUDIANTE } from "@/components/docente/ShellDocente";
 import { Firma } from "@/components/layouts/ui";
-import { LABS, CARRERAS, PERIODOS } from "@/lib/types/datos";
+import { CARRERAS, PERIODOS } from "@/lib/types/datos";
+import { cargarLaboratorios } from "@/lib/servicios/laboratorios";
 import { crearActa } from "@/lib/servicios/actas";
 import { mensajeError } from "@/lib/servicios/reservas";
 import { subirFirma } from "@/lib/types/firmas";
 import { useConexion, mensajeSinRed } from "@/lib/servicios/conexion";
 
-const MAX_EST = 40;
+const MAX_EST_FALLBACK = 40;
 const PASOS = ["Datos", "Estudiantes", "Firma"];
 
 const COMPROMISOS = [
-  "Usar el equipo solo para fines académicos.",
+  "Usar el equipo solo para fines acadÃ©micos.",
   "No comer ni beber en el laboratorio.",
   "No mover ni desconectar equipos.",
-  "No instalar programas sin autorización.",
-  "No visitar páginas de juegos o de contenido inapropiado.",
-  "Reportar los daños de inmediato.",
-  "Responder por los daños causados por mal uso.",
+  "No instalar programas sin autorizaciÃ³n.",
+  "No visitar pÃ¡ginas de juegos o de contenido inapropiado.",
+  "Reportar los daÃ±os de inmediato.",
+  "Responder por los daÃ±os causados por mal uso.",
 ];
 
 type Fila = { id: number; cedula: string; nombre: string; pc: string };
@@ -32,7 +33,7 @@ const hoyISO = () => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
 const formatoFecha = (iso: string) => {
-  if (!iso) return "—";
+  if (!iso) return "â€”";
   const [y, m, d] = iso.split("-");
   return `${d}/${m}/${y}`;
 };
@@ -79,6 +80,12 @@ export default function Acta() {
   const [errorEnvio, setErrorEnvio] = useState("");
   const [enviando, setEnviando] = useState(false);
   const [enviado, setEnviado] = useState(false);
+  const [labs, setLabs] = useState<{ id: string; capacidad: number }[]>([]);
+  const maxEst = labs.find((x) => x.id === datos.lab)?.capacidad ?? MAX_EST_FALLBACK;
+
+  useEffect(() => {
+    cargarLaboratorios(true).then((d) => setLabs(d.map((x) => ({ id: x.id, capacidad: x.capacidad })))).catch(() => {});
+  }, []);
 
   const llenas = filas.filter((f) => f.cedula.trim() || f.nombre.trim() || f.pc.trim());
 
@@ -99,7 +106,7 @@ export default function Acta() {
   };
 
   const agregar = () => {
-    if (filas.length >= MAX_EST) return;
+    if (filas.length >= maxEst) return;
     setFilas((fs) => [...fs, { id: sig.current++, cedula: "", nombre: "", pc: "" }]);
   };
   const quitar = (id: number) => setFilas((fs) => (fs.length > 1 ? fs.filter((f) => f.id !== id) : fs));
@@ -119,10 +126,10 @@ export default function Acta() {
     const pcs = new Set<string>();
     for (const f of llenas) {
       const pc = f.pc.trim().toLowerCase();
-      if (!/^\d{10}$/.test(f.cedula)) e[f.id] = "La cédula debe tener 10 dígitos.";
-      else if (vistas.has(f.cedula)) e[f.id] = "Esta cédula ya está en la lista.";
+      if (!/^\d{10}$/.test(f.cedula)) e[f.id] = "La cÃ©dula debe tener 10 dÃ­gitos.";
+      else if (vistas.has(f.cedula)) e[f.id] = "Esta cÃ©dula ya estÃ¡ en la lista.";
       else if (!f.nombre.trim()) e[f.id] = "Falta el nombre y apellidos.";
-      else if (pc && pcs.has(pc)) e[f.id] = "Esta máquina ya está asignada a otro estudiante.";
+      else if (pc && pcs.has(pc)) e[f.id] = "Esta mÃ¡quina ya estÃ¡ asignada a otro estudiante.";
       vistas.add(f.cedula);
       if (pc) pcs.add(pc);
     }
@@ -210,7 +217,7 @@ export default function Acta() {
           <span className="ss-done__icon"><Check size={30} strokeWidth={3} /></span>
           <h1 className="ss-done__title">Acta firmada</h1>
           <p className="ss-done__text">
-            Quedó registrada el acta de {datos.carrera} con {llenas.length}{" "}
+            QuedÃ³ registrada el acta de {datos.carrera} con {llenas.length}{" "}
             {llenas.length === 1 ? "estudiante" : "estudiantes"}.
           </p>
           <div className="ss-actions ss-actions--center">
@@ -251,7 +258,7 @@ export default function Acta() {
               </select>
             </Grupo>
             <div className="ss-row">
-              <Grupo id="periodo" label="Período académico">
+              <Grupo id="periodo" label="PerÃ­odo acadÃ©mico">
                 <select className="input" id="periodo" value={datos.periodo} onChange={setDato("periodo")}>
                   {PERIODOS.map((p: string) => <option key={p}>{p}</option>)}
                 </select>
@@ -269,8 +276,8 @@ export default function Acta() {
             <div className="ss-group" role="radiogroup" aria-labelledby="lab-label">
               <span id="lab-label" className="ss-label">Laboratorio</span>
               <div className="ss-labs">
-                {LABS.map((l: string | number) => {
-                  const id = String(l);
+                {labs.map((lab) => {
+                  const id = lab.id;
                   const activo = datos.lab === id;
                   return (
                     <button
@@ -299,7 +306,7 @@ export default function Acta() {
           <fieldset className="ss-fieldset" hidden={paso !== 1}>
             <legend className="ss-legend">Estudiantes del grupo</legend>
             <p className="ss-count">
-              {llenas.length} de {MAX_EST} estudiantes. Las filas vacías no se guardan.
+              {llenas.length} de {maxEst} estudiantes. Las filas vacÃ­as no se guardan.
             </p>
 
             <div className="ss-stus">
@@ -309,8 +316,8 @@ export default function Acta() {
                     <span className="ss-stu__n">{i + 1}</span>
                     <div className="ss-stu__fields">
                       <input
-                        className="input" placeholder="Cédula" inputMode="numeric" maxLength={10}
-                        aria-label={`Cédula del estudiante ${i + 1}`}
+                        className="input" placeholder="CÃ©dula" inputMode="numeric" maxLength={10}
+                        aria-label={`CÃ©dula del estudiante ${i + 1}`}
                         aria-invalid={errFilas[f.id] ? true : undefined}
                         value={f.cedula} onChange={(e) => setFila(f.id, "cedula", e.target.value)}
                       />
@@ -321,8 +328,8 @@ export default function Acta() {
                         value={f.nombre} onChange={(e) => setFila(f.id, "nombre", e.target.value)}
                       />
                       <input
-                        className="input" placeholder="N.º de PC (ej: PC-12)"
-                        aria-label={`Número de máquina del estudiante ${i + 1}`}
+                        className="input" placeholder="N.Âº de PC (ej: PC-12)"
+                        aria-label={`NÃºmero de mÃ¡quina del estudiante ${i + 1}`}
                         aria-invalid={errFilas[f.id] ? true : undefined}
                         value={f.pc} onChange={(e) => setFila(f.id, "pc", e.target.value)}
                       />
@@ -343,9 +350,9 @@ export default function Acta() {
 
             <button
               type="button" className="ss-btn ss-btn--ghost ss-add"
-              onClick={agregar} disabled={filas.length >= MAX_EST}
+              onClick={agregar} disabled={filas.length >= maxEst}
             >
-              <Plus size={16} /> {filas.length >= MAX_EST ? `Máximo ${MAX_EST} estudiantes` : "Agregar estudiante"}
+              <Plus size={16} /> {filas.length >= maxEst ? `Máximo ${maxEst} estudiantes` : "Agregar estudiante"}
             </button>
           </fieldset>
 
@@ -365,7 +372,7 @@ export default function Acta() {
                 type="checkbox" checked={acepto}
                 onChange={(e) => { setAcepto(e.target.checked); setErrAcepto(""); }}
               />
-              <span>Leí el compromiso y lo acepto en nombre del grupo.</span>
+              <span>LeÃ­ el compromiso y lo acepto en nombre del grupo.</span>
             </label>
             {errAcepto && <p className="ss-error" role="alert">{errAcepto}</p>}
 
@@ -376,8 +383,8 @@ export default function Acta() {
               </div>
               <dl className="ss-sum__list">
                 <FilaResumen k="Carrera" v={datos.carrera} />
-                <FilaResumen k="Período" v={datos.periodo} />
-                <FilaResumen k="Laboratorio" v={datos.lab ? `Laboratorio ${datos.lab}` : "—"} />
+                <FilaResumen k="PerÃ­odo" v={datos.periodo} />
+                <FilaResumen k="Laboratorio" v={datos.lab ? `Laboratorio ${datos.lab}` : "â€”"} />
                 <FilaResumen k="Fecha" v={formatoFecha(datos.fecha)} />
                 <FilaResumen k="Estudiantes" v={String(llenas.length)} />
                 <FilaResumen k="Con PC asignada" v={String(llenas.filter((f) => f.pc.trim()).length)} />
@@ -398,7 +405,7 @@ export default function Acta() {
             <div className="ss-actions__nav">
               {paso > 0 && (
                 <button type="button" className="ss-btn ss-btn--ghost" onClick={() => ir(paso - 1)}>
-                  <ArrowLeft size={16} /> Atrás
+                  <ArrowLeft size={16} /> AtrÃ¡s
                 </button>
               )}
               {paso < 2 ? (
@@ -412,7 +419,7 @@ export default function Acta() {
                   disabled={enviando || sinRed}
                   style={sinRed ? { opacity: 0.5, cursor: "not-allowed" } : undefined}
                 >
-                  <Send size={16} /> {enviando ? "Guardando…" : sinRed ? "Sin conexión" : "Firmar acta"}
+                  <Send size={16} /> {enviando ? "Guardandoâ€¦" : sinRed ? "Sin conexiÃ³n" : "Firmar acta"}
                 </button>
               )}
             </div>

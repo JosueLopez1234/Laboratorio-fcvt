@@ -1,17 +1,18 @@
-"use client";
-import { useState } from "react";
+﻿"use client";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Check, ArrowLeft, ArrowRight, Send, Minus, Plus } from "lucide-react";
 import ShellDocente from "@/components/docente/ShellDocente";
 import { Firma } from "@/components/layouts/ui";
-import { LABS, PERIODOS } from "@/lib/types/datos";
+import { PERIODOS } from "@/lib/types/datos";
+import { cargarLaboratorios } from "@/lib/servicios/laboratorios";
 import { crearSolicitudMaterial } from "@/lib/servicios/material";
 import { mensajeError } from "@/lib/servicios/reservas";
 import { subirFirma } from "@/lib/types/firmas";
 import { usePerfil } from "@/lib/perfil/perfil";
 import { useConexion, mensajeSinRed } from "@/lib/servicios/conexion";
 
-const PASOS = ["Solicitud", "Materiales", "Revisión"];
+const PASOS = ["Solicitud", "Materiales", "RevisiÃ³n"];
 
 const MATERIALES = [
   "Cable HDMI", "Cable Ethernet", "Cable VGA", "Cable de poder para proyector",
@@ -57,6 +58,11 @@ export default function Stock() {
   const [enviando, setEnviando] = useState(false);
   const [errorEnvio, setErrorEnvio] = useState("");
   const [fecha] = useState(hoy);
+  const [labs, setLabs] = useState<string[]>([]);
+
+  useEffect(() => {
+    cargarLaboratorios(true).then((d) => setLabs(d.map((x) => x.id))).catch(() => {});
+  }, []);
 
   const set = (k: keyof Datos) =>
     (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
@@ -80,12 +86,12 @@ export default function Stock() {
   const validar = (p: number): Errores => {
     const e: Errores = {};
     if (p === 0) {
-      if (!datos.lab) e.lab = "Elige el laboratorio que recibirá el material.";
+      if (!datos.lab) e.lab = "Elige el laboratorio que recibirÃ¡ el material.";
       if (!datos.carrera.trim()) e.carrera = "Escribe la carrera o la asignatura.";
     }
     if (p === 1) {
       if (Object.keys(mats).length === 0) e.materiales = "Elige al menos un material.";
-      if ("Otros" in mats && !datos.otros.trim()) e.otros = "Indica qué otro material necesitas.";
+      if ("Otros" in mats && !datos.otros.trim()) e.otros = "Indica quÃ© otro material necesitas.";
     }
     return e;
   };
@@ -108,7 +114,7 @@ export default function Stock() {
 
   const lista = Object.entries(mats);
   const totalUnidades = lista.reduce((s, [, c]) => s + c, 0);
-  const nombreMat = (m: string) => (m === "Otros" ? `Otros: ${datos.otros.trim() || "—"}` : m);
+  const nombreMat = (m: string) => (m === "Otros" ? `Otros: ${datos.otros.trim() || "â€”"}` : m);
 
   const enviar = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -167,7 +173,7 @@ export default function Stock() {
           <h1 className="ss-done__title">Solicitud de material enviada</h1>
           <p className="ss-done__text">
             Pediste {totalUnidades} {totalUnidades === 1 ? "unidad" : "unidades"} para el Laboratorio {datos.lab}.
-            El técnico revisará tu solicitud.
+            El tÃ©cnico revisarÃ¡ tu solicitud.
           </p>
           <div className="ss-actions ss-actions--center">
             <button type="button" className="ss-btn ss-btn--ghost" onClick={nueva}>Hacer otra solicitud</button>
@@ -213,12 +219,12 @@ export default function Stock() {
               <Grupo id="lab" label="Laboratorio" error={errores.lab}>
                 <select className="input" {...attrs("lab")} value={datos.lab} onChange={set("lab")}>
                   <option value="">Selecciona un laboratorio</option>
-                  {LABS.map((l: string | number) => (
-                    <option key={String(l)} value={String(l)}>Laboratorio {l}</option>
+                  {labs.map((l) => (
+                    <option key={l} value={l}>Laboratorio {l}</option>
                   ))}
                 </select>
               </Grupo>
-              <Grupo id="periodo" label="Período académico">
+              <Grupo id="periodo" label="PerÃ­odo acadÃ©mico">
                 <select className="input" id="periodo" value={datos.periodo} onChange={set("periodo")}>
                   {PERIODOS.map((p: string) => <option key={p}>{p}</option>)}
                 </select>
@@ -227,14 +233,14 @@ export default function Stock() {
             <Grupo id="carrera" label="Carrera / asignatura" error={errores.carrera}>
               <input
                 className="input" {...attrs("carrera")} value={datos.carrera} onChange={set("carrera")}
-                placeholder="Ej: Ingeniería en Software / Redes"
+                placeholder="Ej: IngenierÃ­a en Software / Redes"
               />
             </Grupo>
           </fieldset>
 
           {/* Paso 2 */}
           <fieldset className="ss-fieldset" hidden={paso !== 1}>
-            <legend className="ss-legend">¿Qué material necesitas?</legend>
+            <legend className="ss-legend">Â¿QuÃ© material necesitas?</legend>
             <div className="ss-group">
               <span id="mats-label" className="ss-label">Toca los que necesites y ajusta la cantidad</span>
               <div className="ss-mats" role="group" aria-labelledby="mats-label">
@@ -268,7 +274,7 @@ export default function Stock() {
             </div>
 
             {"Otros" in mats && (
-              <Grupo id="otros" label="¿Qué otro material?" error={errores.otros}>
+              <Grupo id="otros" label="Â¿QuÃ© otro material?" error={errores.otros}>
                 <input
                   className="input" {...attrs("otros")} value={datos.otros} onChange={set("otros")}
                   placeholder="Ej: Adaptador USB-C a HDMI"
@@ -276,10 +282,10 @@ export default function Stock() {
               </Grupo>
             )}
 
-            <Grupo id="justificacion" label="Justificación del pedido (opcional)">
+            <Grupo id="justificacion" label="JustificaciÃ³n del pedido (opcional)">
               <textarea
                 className="input" rows={3} id="justificacion" value={datos.justificacion}
-                onChange={set("justificacion")} placeholder="Ej: Los cables del laboratorio están dañados"
+                onChange={set("justificacion")} placeholder="Ej: Los cables del laboratorio estÃ¡n daÃ±ados"
               />
             </Grupo>
           </fieldset>
@@ -294,11 +300,11 @@ export default function Stock() {
                 <button type="button" className="ss-link" onClick={() => ir(0)}>Editar</button>
               </div>
               <dl className="ss-sum__list">
-                <Fila k="Solicitante" v={nombre || "—"} />
+                <Fila k="Solicitante" v={nombre || "â€”"} />
                 <Fila k="Fecha" v={fecha} />
-                <Fila k="Laboratorio" v={datos.lab ? `Laboratorio ${datos.lab}` : "—"} />
-                <Fila k="Período" v={datos.periodo} />
-                <Fila k="Carrera / asignatura" v={datos.carrera || "—"} />
+                <Fila k="Laboratorio" v={datos.lab ? `Laboratorio ${datos.lab}` : "â€”"} />
+                <Fila k="PerÃ­odo" v={datos.periodo} />
+                <Fila k="Carrera / asignatura" v={datos.carrera || "â€”"} />
               </dl>
             </section>
 
@@ -308,8 +314,8 @@ export default function Stock() {
                 <button type="button" className="ss-link" onClick={() => ir(1)}>Editar</button>
               </div>
               <dl className="ss-sum__list">
-                {lista.map(([m, c]) => <Fila key={m} k={`× ${c}`} v={nombreMat(m)} />)}
-                <Fila k="Justificación" v={datos.justificacion.trim() || "Sin especificar"} />
+                {lista.map(([m, c]) => <Fila key={m} k={`Ã— ${c}`} v={nombreMat(m)} />)}
+                <Fila k="JustificaciÃ³n" v={datos.justificacion.trim() || "Sin especificar"} />
               </dl>
             </section>
 
@@ -327,7 +333,7 @@ export default function Stock() {
             <div className="ss-actions__nav">
               {paso > 0 && (
                 <button type="button" className="ss-btn ss-btn--ghost" onClick={() => ir(paso - 1)}>
-                  <ArrowLeft size={16} /> Atrás
+                  <ArrowLeft size={16} /> AtrÃ¡s
                 </button>
               )}
               {paso < 2 ? (
@@ -341,7 +347,7 @@ export default function Stock() {
                   disabled={enviando || sinRed}
                   style={sinRed ? { opacity: 0.5, cursor: "not-allowed" } : undefined}
                 >
-                  <Send size={16} /> {enviando ? "Enviando…" : sinRed ? "Sin conexión" : "Enviar solicitud"}
+                  <Send size={16} /> {enviando ? "Enviandoâ€¦" : sinRed ? "Sin conexiÃ³n" : "Enviar solicitud"}
                 </button>
               )}
             </div>

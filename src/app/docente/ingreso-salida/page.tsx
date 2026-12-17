@@ -1,18 +1,18 @@
-"use client";
+﻿"use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Monitor, Check, ArrowLeft, ArrowRight, Save, TriangleAlert, X, Clock } from "lucide-react";
 import ShellDocente from "@/components/docente/ShellDocente";
 import { Firma } from "@/components/layouts/ui";
-import { LABS } from "@/lib/types/datos";
+import { cargarLaboratorios } from "@/lib/servicios/laboratorios";
 import { usePerfil } from "@/lib/perfil/perfil";
 import { registrarAcceso } from "@/lib/servicios/accesos";
 import { cargarReservaAprobadaHoy, mensajeError } from "@/lib/servicios/reservas";
 import { subirFirma } from "@/lib/types/firmas";
 import { useConexion, mensajeSinRed } from "@/lib/servicios/conexion";
 
-const PASOS = ["Registro", "Revisión"];
-const MAX_PCS = 40;
+const PASOS = ["Registro", "RevisiÃ³n"];
+const maxPcs_FALLBACK = 40;
 
 type Datos = {
   fecha: string; lab: string; entrada: string; salida: string;
@@ -29,7 +29,7 @@ const ahoraHHMM = () => {
   return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 };
 const formatoFecha = (iso: string) => {
-  if (!iso) return "—";
+  if (!iso) return "â€”";
   const [y, m, d] = iso.split("-");
   return `${d}/${m}/${y}`;
 };
@@ -74,6 +74,12 @@ export default function IngresoSalida() {
   const [errorEnvio, setErrorEnvio] = useState("");
   const [enviando, setEnviando] = useState(false);
   const [enviado, setEnviado] = useState(false);
+  const [labs, setLabs] = useState<{ id: string; capacidad: number }[]>([]);
+  const maxPcs = labs.find((x) => x.id === datos.lab)?.capacidad ?? maxPcs_FALLBACK;
+
+  useEffect(() => {
+    cargarLaboratorios(true).then((d) => setLabs(d.map((x) => ({ id: x.id, capacidad: x.capacidad })))).catch(() => {});
+  }, []);
 
   useEffect(() => {
     let vivo = true;
@@ -88,7 +94,7 @@ export default function IngresoSalida() {
         }));
       })
       .catch(() => {
-        // Sin reserva o sin conexión: el formulario queda editable con valores vacíos.
+        // Sin reserva o sin conexiÃ³n: el formulario queda editable con valores vacÃ­os.
       });
     return () => { vivo = false; };
   }, []);
@@ -109,11 +115,11 @@ export default function IngresoSalida() {
     setErrores((er) => ({ ...er, orden: undefined, observaciones: undefined }));
   };
 
-  /* ---- chips de máquinas ---- */
+  /* ---- chips de mÃ¡quinas ---- */
   const agregarPcs = (txt: string) => {
     const nuevas = txt.split(/[,;\n]+/).map((s) => s.trim().toUpperCase()).filter(Boolean);
     if (!nuevas.length) return;
-    setPcs((prev) => Array.from(new Set([...prev, ...nuevas])).slice(0, MAX_PCS));
+    setPcs((prev) => Array.from(new Set([...prev, ...nuevas])).slice(0, maxPcs));
     setPcTexto("");
   };
   const quitarPc = (pc: string) => setPcs((prev) => prev.filter((p) => p !== pc));
@@ -129,7 +135,7 @@ export default function IngresoSalida() {
       e.salida = "La hora de salida debe ser posterior a la de entrada.";
     if (!datos.orden) e.orden = "Indica si los equipos quedaron en orden.";
     if (datos.orden === "no" && !datos.observaciones.trim())
-      e.observaciones = "Describe qué pasó con los equipos.";
+      e.observaciones = "Describe quÃ© pasÃ³ con los equipos.";
     return e;
   };
 
@@ -144,7 +150,7 @@ export default function IngresoSalida() {
   };
 
   const siguiente = () => {
-    // si dejó una máquina escrita sin pulsar Enter, la agregamos
+    // si dejÃ³ una mÃ¡quina escrita sin pulsar Enter, la agregamos
     if (pcTexto.trim()) agregarPcs(pcTexto);
     const er = validar();
     setErrores(er);
@@ -205,9 +211,9 @@ export default function IngresoSalida() {
           <span className="ss-done__icon"><Check size={30} strokeWidth={3} /></span>
           <h1 className="ss-done__title">Registro guardado</h1>
           <p className="ss-done__text">
-            Quedó registrado tu uso del Laboratorio {datos.lab} el {formatoFecha(datos.fecha)},
+            QuedÃ³ registrado tu uso del Laboratorio {datos.lab} el {formatoFecha(datos.fecha)},
             de {datos.entrada} a {datos.salida}.
-            {pcs.length > 0 && ` Máquinas usadas: ${pcs.join(", ")}.`}
+            {pcs.length > 0 && ` MÃ¡quinas usadas: ${pcs.join(", ")}.`}
           </p>
           <div className="ss-actions ss-actions--center">
             <button type="button" className="ss-btn ss-btn--ghost" onClick={nuevo}>Hacer otro registro</button>
@@ -221,7 +227,7 @@ export default function IngresoSalida() {
   return (
     <ShellDocente>
       <h1 className="dd-title">Registrar acceso</h1>
-      <p className="dd-subtitle">Anota cuándo usaste el laboratorio, qué máquinas ocuparon y cómo quedaron los equipos.</p>
+      <p className="dd-subtitle">Anota cuÃ¡ndo usaste el laboratorio, quÃ© mÃ¡quinas ocuparon y cÃ³mo quedaron los equipos.</p>
 
       <div className="ss-card">
         <ol
@@ -259,8 +265,8 @@ export default function IngresoSalida() {
             <div className="ss-group" role="radiogroup" aria-labelledby="lab-label">
               <span id="lab-label" className="ss-label">Laboratorio</span>
               <div className="ss-labs">
-                {LABS.map((l: string | number) => {
-                  const id = String(l);
+                {labs.map((lab) => {
+                  const id = lab.id;
                   const activo = datos.lab === id;
                   return (
                     <button
@@ -295,7 +301,7 @@ export default function IngresoSalida() {
               </Grupo>
             </div>
 
-            <Grupo id="pcTexto" label="Máquinas utilizadas (opcional)">
+            <Grupo id="pcTexto" label="MÃ¡quinas utilizadas (opcional)">
               <input
                 className="input" id="pcTexto" value={pcTexto}
                 onChange={(e) => {
@@ -338,12 +344,12 @@ export default function IngresoSalida() {
                 </div>
               )}
               <p className="dd-section-sub" style={{ marginTop: 6 }}>
-                {pcs.length} máquina{pcs.length === 1 ? "" : "s"} agregada{pcs.length === 1 ? "" : "s"}.
+                {pcs.length} mÃ¡quina{pcs.length === 1 ? "" : "s"} agregada{pcs.length === 1 ? "" : "s"}.
               </p>
             </Grupo>
 
             <div className="ss-group" role="radiogroup" aria-labelledby="orden-label">
-              <span id="orden-label" className="ss-label">¿Los equipos quedaron en orden?</span>
+              <span id="orden-label" className="ss-label">Â¿Los equipos quedaron en orden?</span>
               <div className="ss-labs">
                 <button
                   type="button" role="radio" aria-checked={datos.orden === "si"}
@@ -351,7 +357,7 @@ export default function IngresoSalida() {
                   onClick={() => elegirOrden("si")}
                 >
                   <span className="ss-lab__icon"><Check size={18} /></span>
-                  <span className="ss-lab__name">Sí, todo en orden</span>
+                  <span className="ss-lab__name">SÃ­, todo en orden</span>
                   <span className="ss-lab__meta">Sin novedades</span>
                 </button>
                 <button
@@ -361,7 +367,7 @@ export default function IngresoSalida() {
                 >
                   <span className="ss-lab__icon"><TriangleAlert size={18} /></span>
                   <span className="ss-lab__name">No, hay novedades</span>
-                  <span className="ss-lab__meta">Cuéntanos qué pasó</span>
+                  <span className="ss-lab__meta">CuÃ©ntanos quÃ© pasÃ³</span>
                 </button>
               </div>
               {errores.orden && <p className="ss-error" role="alert">{errores.orden}</p>}
@@ -369,9 +375,9 @@ export default function IngresoSalida() {
 
             {datos.orden === "no" && (
               <p className="ss-error" style={{ marginTop: -4, marginBottom: 16 }}>
-                Si un equipo falló, también{" "}
+                Si un equipo fallÃ³, tambiÃ©n{" "}
                 <Link href="/docente/falla" className="ss-link">reporta la falla</Link>{" "}
-                para que el técnico lo atienda.
+                para que el tÃ©cnico lo atienda.
               </p>
             )}
 
@@ -382,7 +388,7 @@ export default function IngresoSalida() {
             >
               <textarea
                 className="input" rows={3} {...attrs("observaciones")} value={datos.observaciones}
-                onChange={set("observaciones")} placeholder="Ej: La PC-07 no tenía mouse al entrar"
+                onChange={set("observaciones")} placeholder="Ej: La PC-07 no tenÃ­a mouse al entrar"
               />
             </Grupo>
           </fieldset>
@@ -396,12 +402,12 @@ export default function IngresoSalida() {
                 <button type="button" className="ss-link" onClick={() => ir(0)}>Editar</button>
               </div>
               <dl className="ss-sum__list">
-                <Fila k="Docente" v={perfil?.nombre ?? "—"} />
+                <Fila k="Docente" v={perfil?.nombre ?? "â€”"} />
                 <Fila k="Fecha" v={formatoFecha(datos.fecha)} />
-                <Fila k="Laboratorio" v={datos.lab ? `Laboratorio ${datos.lab}` : "—"} />
-                <Fila k="Horario" v={`${datos.entrada || "—"} - ${datos.salida || "—"}`} />
-                <Fila k="Máquinas" v={pcs.length ? pcs.join(", ") : "No indicadas"} />
-                <Fila k="Equipos" v={datos.orden === "si" ? "En orden" : datos.orden === "no" ? "Con novedades" : "—"} />
+                <Fila k="Laboratorio" v={datos.lab ? `Laboratorio ${datos.lab}` : "â€”"} />
+                <Fila k="Horario" v={`${datos.entrada || "â€”"} - ${datos.salida || "â€”"}`} />
+                <Fila k="MÃ¡quinas" v={pcs.length ? pcs.join(", ") : "No indicadas"} />
+                <Fila k="Equipos" v={datos.orden === "si" ? "En orden" : datos.orden === "no" ? "Con novedades" : "â€”"} />
                 <Fila k="Observaciones" v={datos.observaciones.trim() || "Sin observaciones"} />
               </dl>
             </section>
@@ -419,7 +425,7 @@ export default function IngresoSalida() {
             <div className="ss-actions__nav">
               {paso > 0 && (
                 <button type="button" className="ss-btn ss-btn--ghost" onClick={() => ir(0)}>
-                  <ArrowLeft size={16} /> Atrás
+                  <ArrowLeft size={16} /> AtrÃ¡s
                 </button>
               )}
               {paso === 0 ? (
@@ -433,7 +439,7 @@ export default function IngresoSalida() {
                   disabled={enviando || sinRed}
                   style={sinRed ? { opacity: 0.5, cursor: "not-allowed" } : undefined}
                 >
-                  <Save size={16} /> {enviando ? "Guardando…" : sinRed ? "Sin conexión" : "Guardar registro"}
+                  <Save size={16} /> {enviando ? "Guardandoâ€¦" : sinRed ? "Sin conexiÃ³n" : "Guardar registro"}
                 </button>
               )}
             </div>

@@ -1,10 +1,11 @@
-"use client";
+﻿"use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Monitor, Check, ArrowLeft, ArrowRight, Send } from "lucide-react";
 import ShellDocente, { MENU_ESTUDIANTE } from "@/components/docente/ShellDocente";
 import { Firma } from "@/components/layouts/ui";
-import { LABS, CARRERAS, PERIODOS } from "@/lib/types/datos";
+import { CARRERAS, PERIODOS } from "@/lib/types/datos";
+import { cargarLaboratorios } from "@/lib/servicios/laboratorios";
 import {
   crearReserva, choqueConClase, mensajeError, cargarOcupacionFecha, type OcupacionDia,
 } from "@/lib/servicios/reservas";
@@ -13,9 +14,9 @@ import { usePerfil } from "@/lib/perfil/perfil";
 import { subirFirma } from "@/lib/types/firmas";
 import { useConexion, mensajeSinRed } from "@/lib/servicios/conexion";
 
-const CAPACIDAD_DEFECTO = 40;
-const PASOS = ["Académico", "Horario", "Detalles", "Revisión"];
-const MSG_FINDE = "La ULEAM no atiende sábados ni domingos. Elige un día de lunes a viernes.";
+const CAPACIDAD_FALLBACK = 40;
+const PASOS = ["AcadÃ©mico", "Horario", "Detalles", "RevisiÃ³n"];
+const MSG_FINDE = "La ULEAM no atiende sÃ¡bados ni domingos. Elige un dÃ­a de lunes a viernes.";
 
 type Datos = {
   carrera: string; asignatura: string; periodo: string;
@@ -50,7 +51,7 @@ const esFinDeSemana = (iso: string) => {
   return d === 0 || d === 6;
 };
 
-function validar(paso: number, d: Datos, esEst: boolean): Errores {
+function validar(paso: number, d: Datos, esEst: boolean, capacidadMax: number): Errores {
   const e: Errores = {};
   if (paso === 0) {
     if (!d.asignatura.trim())
@@ -68,9 +69,9 @@ function validar(paso: number, d: Datos, esEst: boolean): Errores {
   if (paso === 2) {
     const n = Number(d.estudiantes);
     if (!d.estudiantes || !Number.isInteger(n) || n < 1)
-      e.estudiantes = "Indica cuántas personas asistirán.";
-    else if (n > CAPACIDAD_DEFECTO)
-      e.estudiantes = `El laboratorio admite hasta ${CAPACIDAD_DEFECTO} personas.`;
+      e.estudiantes = "Indica cuantas personas asistiran.";
+    else if (n > capacidadMax)
+      e.estudiantes = `El laboratorio admite hasta ${capacidadMax} personas.`;
     if (!/^\d{10}$/.test(d.cedula)) e.cedula = "La cédula debe tener 10 dígitos.";
     if (esEst && d.motivoEspecial.trim().length < 10)
       e.motivoEspecial = "Explica el motivo (comunidad, vinculación, evento...). Mínimo 10 caracteres.";
@@ -91,7 +92,7 @@ function Grupo({
 }
 
 function formatoFecha(iso: string) {
-  if (!iso) return "—";
+  if (!iso) return "â€”";
   const [y, m, d] = iso.split("-");
   return `${d}/${m}/${y}`;
 }
@@ -112,6 +113,7 @@ export default function FormSolicitud({ modo }: { modo: "docente" | "estudiante"
   const [enviando, setEnviando] = useState(false);
   const [errorEnvio, setErrorEnvio] = useState("");
   const [horarios, setHorarios] = useState<Record<string, Bloque[][]>>({});
+  const [labs, setLabs] = useState<Awaited<ReturnType<typeof cargarLaboratorios>>>([]);
   const [reservasDia, setReservasDia] = useState<OcupacionDia[]>([]);
   const [errorOcupacion, setErrorOcupacion] = useState("");
   const [firma, setFirma] = useState<string | null>(null);
@@ -119,6 +121,7 @@ export default function FormSolicitud({ modo }: { modo: "docente" | "estudiante"
 
   useEffect(() => {
     cargarHorarios().then(setHorarios).catch(() => {});
+    cargarLaboratorios(true).then(setLabs).catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -140,6 +143,8 @@ export default function FormSolicitud({ modo }: { modo: "docente" | "estudiante"
   }, [datos.fecha]);
 
   const finde = esFinDeSemana(datos.fecha);
+  const labSeleccionado = labs.find((l) => l.id === datos.lab);
+  const capacidadMax = labSeleccionado?.capacidad ?? CAPACIDAD_FALLBACK;
   const hayRango = !!(datos.inicio && datos.fin && datos.fin > datos.inicio);
   const textoOcupado = hayRango ? "Ocupado" : "Ocupado ahora";
   const textoLibre = hayRango ? "Libre" : "Libre ahora";
@@ -193,18 +198,18 @@ export default function FormSolicitud({ modo }: { modo: "docente" | "estudiante"
   };
 
   const siguiente = async () => {
-    const er = validar(paso, datos, esEst);
+    const er = validar(paso, datos, esEst, capacidadMax);
     if (paso === 1 && datos.lab && estadoLab(datos.lab) === "ocupado") {
-      er.lab = `El Laboratorio ${datos.lab} está ocupado en ese horario. Elige otro.`;
+      er.lab = `El Laboratorio ${datos.lab} estÃ¡ ocupado en ese horario. Elige otro.`;
     }
     if (paso === 1 && datos.fecha && !esFinDeSemana(datos.fecha) && errorOcupacion) {
-      er.lab = "No se pudo verificar la ocupación de los laboratorios. Intenta de nuevo.";
+      er.lab = "No se pudo verificar la ocupaciÃ³n de los laboratorios. Intenta de nuevo.";
     }
     if (Object.keys(er).length === 0 && paso === 1) {
       try {
         const choque = await choqueConClase(datos.lab, datos.fecha, datos.inicio, datos.fin);
         if (choque) er.lab = choque;
-      } catch { /* el técnico lo verá al aprobar */ }
+      } catch { /* el tecnico lo verá al aprobar */ }
     }
     let sinFirma = false;
     if (paso === 2 && !firma) {
@@ -268,8 +273,8 @@ export default function FormSolicitud({ modo }: { modo: "docente" | "estudiante"
           <span className="ss-done__icon"><Check size={30} strokeWidth={3} /></span>
           <h1 className="ss-done__title">Solicitud enviada</h1>
           <p className="ss-done__text">
-            El técnico revisará tu solicitud del {formatoFecha(datos.fecha)}, de {datos.inicio} a {datos.fin},
-            en el Laboratorio {datos.lab}. Verás el estado en Mis reservas.
+            El tecnico revisara¡ tu solicitud del {formatoFecha(datos.fecha)}, de {datos.inicio} a {datos.fin},
+            en el Laboratorio {datos.lab}. VerÃ¡s el estado en Mis reservas.
           </p>
           <div className="ss-actions ss-actions--center">
             <button type="button" className="ss-btn ss-btn--ghost" onClick={nueva}>Hacer otra solicitud</button>
@@ -283,7 +288,7 @@ export default function FormSolicitud({ modo }: { modo: "docente" | "estudiante"
   return (
     <ShellDocente menu={menu}>
       <h1 className="dd-title">{esEst ? "Solicitud especial de laboratorio" : "Solicitar laboratorio"}</h1>
-      <p className="dd-subtitle">Completa los 4 pasos y el técnico revisará tu solicitud.</p>
+      <p className="dd-subtitle">Completa los 4 pasos y el tecnico revisara¡ tu solicitud.</p>
 
       <div className="ss-card">
         <ol className="ss-steps" aria-label="Progreso de la solicitud">
@@ -302,7 +307,7 @@ export default function FormSolicitud({ modo }: { modo: "docente" | "estudiante"
         <form onSubmit={enviar} noValidate>
           {/* Paso 1 */}
           <fieldset className="ss-fieldset" hidden={paso !== 0}>
-            <legend className="ss-legend">Datos académicos</legend>
+            <legend className="ss-legend">Datos academicos</legend>
             {esEst && (
               <p className="dd-section-sub" style={{ marginBottom: 12 }}>
                 Los estudiantes solo pueden solicitar laboratorios en casos especiales (vinculación con la
@@ -319,7 +324,7 @@ export default function FormSolicitud({ modo }: { modo: "docente" | "estudiante"
                   {CARRERAS.map((c: string) => <option key={c}>{c}</option>)}
                 </select>
               </Grupo>
-              <Grupo id="periodo" label="Período académico">
+              <Grupo id="periodo" label="Peri­odo académico">
                 <select className="input" {...attrs("periodo")} value={datos.periodo} onChange={set("periodo")}>
                   {PERIODOS.map((p: string) => <option key={p}>{p}</option>)}
                 </select>
@@ -367,8 +372,11 @@ export default function FormSolicitud({ modo }: { modo: "docente" | "estudiante"
               ) : null}
               {errorOcupacion && <p className="ss-error" role="alert">{errorOcupacion}</p>}
               <div className="ss-labs">
-                {LABS.map((l: string | number) => {
-                  const id = String(l);
+                {labs.length === 0 && (
+                  <p className="dd-section-sub">No hay laboratorios disponibles.</p>
+                )}
+                {labs.map((l) => {
+                  const id = l.id;
                   const activo = datos.lab === id;
                   const estado = estadoLab(id);
                   const bloqueado = estado === "ocupado" || finde || (!!datos.fecha && !finde && !!errorOcupacion);
@@ -388,7 +396,7 @@ export default function FormSolicitud({ modo }: { modo: "docente" | "estudiante"
                     >
                       <span className="ss-lab__icon"><Monitor size={18} /></span>
                       <span className="ss-lab__name">Laboratorio {id}</span>
-                      <span className="ss-lab__meta">Hasta {CAPACIDAD_DEFECTO} personas</span>
+                      <span className="ss-lab__meta">Hasta {l.capacidad} personas</span>
                       {estado && (
                         <span
                           className="mt-1 inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[10px] font-bold"
@@ -432,8 +440,8 @@ export default function FormSolicitud({ modo }: { modo: "docente" | "estudiante"
             <div className="ss-row">
               <Grupo id="estudiantes" label={esEst ? "N.º de asistentes" : "N.º de estudiantes"} error={errores.estudiantes}>
                 <input
-                  className="input" type="number" min={1} max={CAPACIDAD_DEFECTO}
-                  placeholder={`Máx. ${CAPACIDAD_DEFECTO}`}
+                  className="input" type="number" min={1} max={capacidadMax}
+                  placeholder={`Máx. ${capacidadMax}`}
                   {...attrs("estudiantes")} value={datos.estudiantes} onChange={set("estudiantes")}
                 />
               </Grupo>
@@ -454,7 +462,7 @@ export default function FormSolicitud({ modo }: { modo: "docente" | "estudiante"
                 <textarea
                   className="input" rows={3} {...attrs("motivoEspecial")}
                   value={datos.motivoEspecial} onChange={set("motivoEspecial")}
-                  placeholder="Ej: Taller de alfabetización digital para la comunidad de San Mateo"
+                  placeholder="Ej: Taller de alfabetizaciÃ³n digital para la comunidad de San Mateo"
                 />
               </Grupo>
             )}
@@ -473,20 +481,20 @@ export default function FormSolicitud({ modo }: { modo: "docente" | "estudiante"
           <fieldset className="ss-fieldset" hidden={paso !== 3}>
             <legend className="ss-legend">Revisa tu solicitud</legend>
             <Resumen
-              titulo="Datos académicos" onEditar={() => ir(0)}
+              titulo="Datos academicos" onEditar={() => ir(0)}
               filas={[
-                ["Solicitante", perfil?.nombre ?? "—"],
+                ["Solicitante", perfil?.nombre ?? "â€”"],
                 ["Carrera", datos.carrera],
                 [esEst ? "Actividad" : "Asignatura", datos.asignatura],
-                ["Período", datos.periodo],
+                ["Periodo", datos.periodo],
               ]}
             />
             <Resumen
               titulo="Laboratorio y horario" onEditar={() => ir(1)}
               filas={[
                 ["Fecha", formatoFecha(datos.fecha)],
-                ["Laboratorio", datos.lab ? `Laboratorio ${datos.lab}` : "—"],
-                ["Horario", `${datos.inicio || "—"} - ${datos.fin || "—"}`],
+                ["Laboratorio", datos.lab ? `Laboratorio ${datos.lab}` : "â€”"],
+                ["Horario", `${datos.inicio || "â€”"} - ${datos.fin || "â€”"}`],
               ]}
             />
             <Resumen
@@ -495,9 +503,9 @@ export default function FormSolicitud({ modo }: { modo: "docente" | "estudiante"
                 ...(!esEst
                   ? [["Tipo", datos.tipoDocente === "examen" ? "Examen" : "Clase / práctica"] as [string, string]]
                   : []),
-                [esEst ? "Asistentes" : "Estudiantes", datos.estudiantes || "—"],
-                ["Cédula", datos.cedula || "—"],
-                ...(esEst ? [["Motivo", datos.motivoEspecial.trim() || "—"] as [string, string]] : []),
+                [esEst ? "Asistentes" : "Estudiantes", datos.estudiantes || "â€”"],
+                ["Cédula", datos.cedula || "â€”"],
+                ...(esEst ? [["Motivo", datos.motivoEspecial.trim() || "â€”"] as [string, string]] : []),
                 ["Actividad", datos.actividad.trim() || "Sin especificar"],
                 ["Firma", firma ? "Registrada" : "Falta firmar"],
               ]}
@@ -528,7 +536,7 @@ export default function FormSolicitud({ modo }: { modo: "docente" | "estudiante"
                   disabled={enviando || sinRed}
                   style={sinRed ? { opacity: 0.5, cursor: "not-allowed" } : undefined}
                 >
-                  <Send size={16} /> {enviando ? "Enviando…" : sinRed ? "Sin conexión" : "Enviar solicitud"}
+                  <Send size={16} /> {enviando ? "Enviando¦" : sinRed ? "Sin conexion" : "Enviar solicitud"}
                 </button>
               )}
             </div>

@@ -1,9 +1,9 @@
-"use client";
+﻿"use client";
 
 import { useEffect, useState } from "react";
 import { LogIn, Check, TriangleAlert, ClipboardCheck } from "lucide-react";
 import ShellDocente, { MENU_TECNICO } from "@/components/docente/ShellDocente";
-import { LABS } from "@/lib/types/datos";
+import { cargarLaboratorios } from "@/lib/servicios/laboratorios";
 import { mensajeError, fechaLarga } from "@/lib/servicios/reservas";
 import { cargarAccesos, type AccesoTec } from "@/lib/servicios/accesos";
 
@@ -16,12 +16,14 @@ export default function Accesos() {
   const [filtro, setFiltro] = useState<Filtro>("todos");
   const [lab, setLab] = useState("todos");
   const [busqueda, setBusqueda] = useState("");
+  const [labs, setLabs] = useState<string[]>([]);
 
   useEffect(() => {
     cargarAccesos()
       .then(setItems)
       .catch((e) => setError(mensajeError(e)))
       .finally(() => setCargando(false));
+    cargarLaboratorios(true).then((d) => setLabs(d.map((x) => x.id))).catch(() => {});
   }, []);
 
   const q = busqueda.trim().toLowerCase();
@@ -39,7 +41,7 @@ export default function Accesos() {
   return (
     <ShellDocente menu={MENU_TECNICO}>
       <h1 className="dd-title">Registro de accesos</h1>
-      <p className="dd-subtitle">Consulta quién usó cada laboratorio y qué máquinas ocupó.</p>
+      <p className="dd-subtitle">Consulta quiÃ©n usÃ³ cada laboratorio y quÃ© mÃ¡quinas ocupÃ³.</p>
 
       <section className="dd-reservas">
         <div className="dd-chips" role="tablist" aria-label="Filtrar por estado">
@@ -52,7 +54,7 @@ export default function Accesos() {
         </div>
 
         <div className="dd-chips" role="tablist" aria-label="Filtrar por laboratorio">
-          {["todos", ...LABS.map(String)].map((l) => (
+          {["todos", ...labs].map((l) => (
             <button key={l} role="tab" aria-selected={lab === l}
               className={`dd-chip ${lab === l ? "is-active" : ""}`}
               onClick={() => setLab(l)}>
@@ -65,19 +67,19 @@ export default function Accesos() {
           <label htmlFor="busqueda" className="ss-label">Buscar</label>
           <input id="busqueda" className="input" value={busqueda}
             onChange={(e) => setBusqueda(e.target.value)}
-            placeholder="Docente o máquina (ej: PC-07)" />
+            placeholder="Docente o mÃ¡quina (ej: PC-07)" />
         </div>
 
         {error && <p className="ss-error" role="alert">{error}</p>}
 
         {cargando ? (
-          <p className="dd-section-sub" style={{ marginTop: 14 }}>Cargando accesos…</p>
+          <p className="dd-section-sub" style={{ marginTop: 14 }}>Cargando accesosâ€¦</p>
         ) : visibles.length === 0 ? (
           <div className="dd-empty" role="status">
             <span className="dd-empty__icon"><ClipboardCheck size={28} /></span>
             <p className="dd-empty__title">No hay accesos</p>
             <p className="dd-empty__text">
-              {items.length > 0 ? "Ningún registro coincide con el filtro o la búsqueda." : "Cuando un docente registre su acceso, aparecerá aquí."}
+              {items.length > 0 ? "NingÃºn registro coincide con el filtro o la bÃºsqueda." : "Cuando un docente registre su acceso, aparecerÃ¡ aquÃ­."}
             </p>
           </div>
         ) : (
@@ -98,7 +100,7 @@ export default function Accesos() {
 
                 <p className="tt-meta">{fechaLarga(a.fecha)}, {a.entrada} - {a.salida}</p>
                 <p className="tt-meta">
-                  <strong>Máquinas:</strong> {a.pcs.length ? a.pcs.join(", ") : "No indicadas"}
+                  <strong>MÃ¡quinas:</strong> {a.pcs.length ? a.pcs.join(", ") : "No indicadas"}
                 </p>
                 {a.observaciones && <p className="tt-meta"><strong>Observaciones:</strong> {a.observaciones}</p>}
               </article>
