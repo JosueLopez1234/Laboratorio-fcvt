@@ -1,20 +1,16 @@
-﻿"use client";
+"use client";
 
 import { useEffect, useState } from "react";
-import { Wrench, Check, X, Clock, ArrowLeft, ArrowRight, Send, Plus, ClipboardCheck, History } from "lucide-react";
+import { Wrench, Check, X, Clock, ArrowLeft, ArrowRight, Send, Plus, ClipboardCheck } from "lucide-react";
 import ShellDocente, { MENU_TECNICO } from "@/components/docente/ShellDocente";
-import { Firma } from "@/components/layouts/ui";
-import { PERIODOS } from "@/lib/types/datos";
-import { cargarLaboratorios } from "@/lib/servicios/laboratorios";
+import { Firma } from "@/components/ui";
+import { LABS, PERIODOS } from "@/lib/datos";
 import {
   cargarFallas, marcarEnReparacion, guardarMantenimiento,
   type FallaTec, type EstadoFalla,
-} from "@/lib/servicios/fallas";
-import { mensajeError } from "@/lib/servicios/reservas";
-import { usePerfil } from "@/lib/perfil/perfil";
-import { useConexion, mensajeSinRed } from "@/lib/servicios/conexion";
-import { subirFirma } from "@/lib/types/firmas";
-import HistorialPc from "@/components/HistorialPC";
+} from "@/lib/fallas";
+import { mensajeError } from "@/lib/reservas";
+import { usePerfil } from "@/lib/perfil";
 
 type Estado = EstadoFalla;
 type Paso = "done" | "current" | "todo";
@@ -26,7 +22,7 @@ const PASOS: Record<Estado, Paso[]> = {
   resuelta: ["done", "done", "done", "done"],
   baja: ["done", "done", "done", "done"],
 };
-const ETIQUETAS = ["Reporte", "RevisiÃ³n", "ReparaciÃ³n", "Cierre"];
+const ETIQUETAS = ["Reporte", "Revisión", "Reparación", "Cierre"];
 
 /* data-estado reutiliza los colores que ya existen en globals.css */
 const CSS_ESTADO: Record<Estado, string> = {
@@ -38,7 +34,7 @@ const CSS_ESTADO: Record<Estado, string> = {
 
 const BADGE: Record<Estado, { t: string; i: React.ReactNode }> = {
   abierta: { t: "Abierta", i: <Clock size={12} /> },
-  reparacion: { t: "En reparaciÃ³n", i: <Wrench size={12} /> },
+  reparacion: { t: "En reparación", i: <Wrench size={12} /> },
   resuelta: { t: "Resuelta", i: <Check size={12} /> },
   baja: { t: "Dado de baja", i: <X size={12} /> },
 };
@@ -53,7 +49,7 @@ type Filtro = "todas" | "abierta" | "reparacion" | "cerradas";
 const FILTROS: { id: Filtro; t: string }[] = [
   { id: "todas", t: "Todas" },
   { id: "abierta", t: "Abiertas" },
-  { id: "reparacion", t: "En reparaciÃ³n" },
+  { id: "reparacion", t: "En reparación" },
   { id: "cerradas", t: "Cerradas" },
 ];
 
@@ -63,7 +59,7 @@ const coincide = (f: FallaTec, filtro: Filtro) =>
 
 /* ============================ Formulario ============================ */
 
-const PASOS_FORM = ["Equipo", "Trabajo", "RevisiÃ³n"];
+const PASOS_FORM = ["Equipo", "Trabajo", "Revisión"];
 
 type Datos = {
   tecnico: string; periodo: string; lab: string; equipo: string; fecha: string;
@@ -76,19 +72,13 @@ const hoyISO = () => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
 const formatoFecha = (iso: string) => {
-  if (!iso) return "â€”";
+  if (!iso) return "—";
   const [y, m, d] = iso.split("-");
   return `${d}/${m}/${y}`;
 };
 
-/* El aula de una falla reportada es texto libre ("Laboratorio 203", "203"â€¦): se extrae el nÃºmero. */
+/* El aula de una falla reportada es texto libre ("Laboratorio 203", "203"…): se extrae el número. */
 const numeroLab = (aula: string) => aula.match(/\d{3}/)?.[0] ?? "";
-
-/* Normaliza un equipo escrito libremente ("PC-14", "pc 14", "PC 14") a "PC 14". */
-const normalizarEquipo = (equipo: string) => {
-  const m = equipo.match(/\d+/);
-  return m ? `PC ${m[0]}` : equipo.trim();
-};
 
 function Grupo({
   id, label, error, children,
@@ -116,38 +106,18 @@ function FormMantenimiento({
 }: {
   base: FallaTec | null;
   tecnicoNombre: string;
-  onGuardar: (d: Datos, id: string | null, firmaUrl: string) => Promise<void>;
+  onGuardar: (d: Datos, id: string | null) => Promise<void>;
   onCancelar: () => void;
 }) {
-  const { estado: conexion } = useConexion();
-  const sinRed = conexion !== "ok";
-
   const [paso, setPaso] = useState(0);
   const [d, setD] = useState<Datos>({
-    tecnico: tecnicoNombre, periodo: base?.periodo || PERIODOS[0] || "",
-    lab: base ? numeroLab(base.aula) : "",
-    equipo: base ? normalizarEquipo(base.equipo) : "", fecha: base?.fechaISO || hoyISO(), final: "",
-    falla: base?.falla ?? "", diagnostico: base?.diagnostico ?? "",
-    repuestos: base?.repuestos ?? "",
+    tecnico: tecnicoNombre, periodo: PERIODOS[0] ?? "", lab: base ? numeroLab(base.aula) : "",
+    equipo: base?.equipo ?? "", fecha: hoyISO(), final: "",
+    falla: base?.falla ?? "", diagnostico: "", repuestos: "",
   });
   const [errores, setErrores] = useState<Errores>({});
-  const [firma, setFirma] = useState<string | null>(null);
-  const [errFirma, setErrFirma] = useState("");
   const [enviando, setEnviando] = useState(false);
   const [errorEnvio, setErrorEnvio] = useState("");
-  const [labs, setLabs] = useState<{ id: string; capacidad: number }[]>([]);
-  const [pcs, setPcs] = useState<string[]>([]);
-
-  useEffect(() => {
-    cargarLaboratorios(true).then((d) => setLabs(d.map((x) => ({ id: x.id, capacidad: x.capacidad })))).catch(() => {});
-  }, []);
-
-  useEffect(() => {
-    const lab = labs.find((l) => l.id === d.lab);
-    const lista = lab ? Array.from({ length: lab.capacidad }, (_, i) => `PC ${i + 1}`) : [];
-    setPcs(lista);
-    if (lista.length && !lista.includes(d.equipo)) setD((x) => ({ ...x, equipo: "" }));
-  }, [d.lab, labs]);
 
   const set = (k: keyof Datos) =>
     (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
@@ -164,7 +134,7 @@ function FormMantenimiento({
   const validar = (p: number): Errores => {
     const e: Errores = {};
     if (p === 0) {
-      if (!d.tecnico.trim()) e.tecnico = "Escribe el nombre del tÃ©cnico responsable.";
+      if (!d.tecnico.trim()) e.tecnico = "Escribe el nombre del técnico responsable.";
       if (!d.lab) e.lab = "Elige el laboratorio.";
       if (!d.equipo.trim()) e.equipo = "Indica el equipo.";
       if (!d.fecha) e.fecha = "Indica la fecha.";
@@ -172,16 +142,11 @@ function FormMantenimiento({
     }
     if (p === 1) {
       if (!d.final) e.final = "Elige el estado final del equipo.";
-      if (!d.diagnostico.trim()) e.diagnostico = "Describe el diagnÃ³stico y lo que hiciste.";
+      if (!d.diagnostico.trim()) e.diagnostico = "Describe el diagnóstico y lo que hiciste.";
       if (d.final === "En espera de repuesto" && !d.repuestos.trim())
-        e.repuestos = "Indica quÃ© repuesto estÃ¡s esperando.";
+        e.repuestos = "Indica qué repuesto estás esperando.";
     }
     return e;
-  };
-
-  const alCambiarFirma = (f: string | null) => {
-    setFirma(f);
-    if (f) setErrFirma("");
   };
 
   const ir = (n: number) => {
@@ -198,19 +163,10 @@ function FormMantenimiento({
   const enviar = async (e: React.FormEvent) => {
     e.preventDefault();
     if (paso !== 2 || enviando) return;
-    if (sinRed) {
-      setErrorEnvio(mensajeSinRed(conexion));
-      return;
-    }
-    if (!firma) {
-      setErrFirma("Firma en el recuadro antes de guardar.");
-      return;
-    }
     setEnviando(true);
     setErrorEnvio("");
     try {
-      const firmaUrl = await subirFirma(firma);
-      await onGuardar(d, base?.id ?? null, firmaUrl);
+      await onGuardar(d, base?.id ?? null);
     } catch (err) {
       setErrorEnvio(mensajeError(err));
       setEnviando(false);
@@ -235,33 +191,28 @@ function FormMantenimiento({
       <form onSubmit={enviar} noValidate>
         {/* Paso 1 */}
         <fieldset className="ss-fieldset" hidden={paso !== 0}>
-          <legend className="ss-legend">Â¿QuÃ© equipo atendiste?</legend>
-          <Grupo id="tecnico" label="TÃ©cnico responsable" error={errores.tecnico}>
+          <legend className="ss-legend">¿Qué equipo atendiste?</legend>
+          <Grupo id="tecnico" label="Técnico responsable" error={errores.tecnico}>
             <input className="input" {...attrs("tecnico")} value={d.tecnico} onChange={set("tecnico")} placeholder="Nombres y apellidos" />
           </Grupo>
           <div className="ss-row">
             <Grupo id="lab" label="Laboratorio" error={errores.lab}>
               <select className="input" {...attrs("lab")} value={d.lab} onChange={set("lab")}>
                 <option value="">Selecciona un laboratorio</option>
-                {labs.map((l) => (
-                  <option key={l.id} value={l.id}>Laboratorio {l.id}</option>
+                {LABS.map((l: string | number) => (
+                  <option key={String(l)} value={String(l)}>Laboratorio {l}</option>
                 ))}
               </select>
             </Grupo>
-            <Grupo id="periodo" label="PerÃ­odo acadÃ©mico">
+            <Grupo id="periodo" label="Período académico">
               <select className="input" id="periodo" value={d.periodo} onChange={set("periodo")}>
                 {PERIODOS.map((p: string) => <option key={p}>{p}</option>)}
               </select>
             </Grupo>
           </div>
           <div className="ss-row">
-            <Grupo id="equipo" label="PC N.Âº / equipo" error={errores.equipo}>
-              <select className="input" {...attrs("equipo")} value={d.equipo} onChange={set("equipo")}>
-                <option value="">Selecciona un PC</option>
-                {pcs.map((p) => (
-                  <option key={p} value={p}>{p}</option>
-                ))}
-              </select>
+            <Grupo id="equipo" label="PC N.º / equipo" error={errores.equipo}>
+              <input className="input" {...attrs("equipo")} value={d.equipo} onChange={set("equipo")} placeholder="Ej: PC 14" />
             </Grupo>
             <Grupo id="fecha" label="Fecha del mantenimiento" error={errores.fecha}>
               <input className="input" type="date" max={hoyISO()} {...attrs("fecha")} value={d.fecha} onChange={set("fecha")} />
@@ -271,7 +222,7 @@ function FormMantenimiento({
 
         {/* Paso 2 */}
         <fieldset className="ss-fieldset" hidden={paso !== 1}>
-          <legend className="ss-legend">Â¿QuÃ© hiciste?</legend>
+          <legend className="ss-legend">¿Qué hiciste?</legend>
           <div className="ss-group" role="radiogroup" aria-labelledby="final-label">
             <span id="final-label" className="ss-label">Estado final del equipo</span>
             <div className="ss-labs">
@@ -299,10 +250,10 @@ function FormMantenimiento({
           <Grupo id="falla" label="Falla reportada (opcional)">
             <textarea className="input" rows={2} id="falla" value={d.falla} onChange={set("falla")} placeholder="Ej: No enciende" />
           </Grupo>
-          <Grupo id="diagnostico" label="DiagnÃ³stico y reparaciÃ³n realizada" error={errores.diagnostico}>
+          <Grupo id="diagnostico" label="Diagnóstico y reparación realizada" error={errores.diagnostico}>
             <textarea
               className="input" rows={3} {...attrs("diagnostico")} value={d.diagnostico}
-              onChange={set("diagnostico")} placeholder="Ej: La fuente de poder estaba daÃ±ada, se cambiÃ³ por una nueva"
+              onChange={set("diagnostico")} placeholder="Ej: La fuente de poder estaba dañada, se cambió por una nueva"
             />
           </Grupo>
           <Grupo
@@ -324,10 +275,10 @@ function FormMantenimiento({
               <button type="button" className="ss-link" onClick={() => ir(0)}>Editar</button>
             </div>
             <dl className="ss-sum__list">
-              <Fila k="TÃ©cnico" v={d.tecnico || "â€”"} />
-              <Fila k="Laboratorio" v={d.lab ? `Laboratorio ${d.lab}` : "â€”"} />
-              <Fila k="PerÃ­odo" v={d.periodo} />
-              <Fila k="Equipo" v={d.equipo || "â€”"} />
+              <Fila k="Técnico" v={d.tecnico || "—"} />
+              <Fila k="Laboratorio" v={d.lab ? `Laboratorio ${d.lab}` : "—"} />
+              <Fila k="Período" v={d.periodo} />
+              <Fila k="Equipo" v={d.equipo || "—"} />
               <Fila k="Fecha" v={formatoFecha(d.fecha)} />
             </dl>
           </section>
@@ -338,28 +289,24 @@ function FormMantenimiento({
               <button type="button" className="ss-link" onClick={() => ir(1)}>Editar</button>
             </div>
             <dl className="ss-sum__list">
-              <Fila k="Estado final" v={d.final || "â€”"} />
+              <Fila k="Estado final" v={d.final || "—"} />
               <Fila k="Falla" v={d.falla.trim() || "Sin especificar"} />
-              <Fila k="DiagnÃ³stico" v={d.diagnostico.trim() || "â€”"} />
+              <Fila k="Diagnóstico" v={d.diagnostico.trim() || "—"} />
               <Fila k="Repuestos" v={d.repuestos.trim() || "Ninguno"} />
             </dl>
           </section>
 
-          <Firma label="Firma del tÃ©cnico" onChange={alCambiarFirma} />
-          {errFirma && <p className="ss-error" role="alert">{errFirma}</p>}
+          <Firma label="Firma del técnico" />
         </fieldset>
 
-        {paso === 2 && sinRed && (
-          <p className="ss-error" role="status">{mensajeSinRed(conexion)}</p>
-        )}
-        {errorEnvio && !(paso === 2 && sinRed) && <p className="ss-error" role="alert">{errorEnvio}</p>}
+        {errorEnvio && <p className="ss-error" role="alert">{errorEnvio}</p>}
 
         <div className="ss-actions">
           <button type="button" className="ss-btn ss-btn--danger" onClick={onCancelar}>Cancelar</button>
           <div className="ss-actions__nav">
             {paso > 0 && (
               <button type="button" className="ss-btn ss-btn--ghost" onClick={() => ir(paso - 1)}>
-                <ArrowLeft size={16} /> AtrÃ¡s
+                <ArrowLeft size={16} /> Atrás
               </button>
             )}
             {paso < 2 ? (
@@ -367,13 +314,8 @@ function FormMantenimiento({
                 Siguiente <ArrowRight size={16} />
               </button>
             ) : (
-              <button
-                type="submit"
-                className="ss-btn ss-btn--primary"
-                disabled={enviando || sinRed}
-                style={sinRed ? { opacity: 0.5, cursor: "not-allowed" } : undefined}
-              >
-                <Send size={16} /> {enviando ? "Guardandoâ€¦" : sinRed ? "Sin conexiÃ³n" : "Guardar mantenimiento"}
+              <button type="submit" className="ss-btn ss-btn--primary" disabled={enviando}>
+                <Send size={16} /> {enviando ? "Guardando…" : "Guardar mantenimiento"}
               </button>
             )}
           </div>
@@ -383,13 +325,10 @@ function FormMantenimiento({
   );
 }
 
-/* ============================== PÃ¡gina ============================== */
+/* ============================== Página ============================== */
 
 export default function Mantenimiento() {
   const perfil = usePerfil();
-  const { estado: conexion } = useConexion();
-  const sinRed = conexion !== "ok";
-
   const [items, setItems] = useState<FallaTec[]>([]);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState("");
@@ -397,7 +336,6 @@ export default function Mantenimiento() {
   const [vista, setVista] = useState<"lista" | "form" | "ok">("lista");
   const [base, setBase] = useState<FallaTec | null>(null);
   const [guardado, setGuardado] = useState<Datos | null>(null);
-  const [verHistorial, setVerHistorial] = useState<string | null>(null);
 
   const recargar = () =>
     cargarFallas().then(setItems).catch((e) => setError(mensajeError(e)));
@@ -417,10 +355,6 @@ export default function Mantenimiento() {
 
   const marcarReparacion = async (id: string) => {
     setError("");
-    if (sinRed) {
-      setError(mensajeSinRed(conexion));
-      return;
-    }
     try {
       await marcarEnReparacion(id);
       setItems((xs) => xs.map((x) => (x.id === id ? { ...x, estado: "reparacion" } : x)));
@@ -429,12 +363,11 @@ export default function Mantenimiento() {
     }
   };
 
-  const guardar = async (d: Datos, id: string | null, firmaUrl: string) => {
+  const guardar = async (d: Datos, id: string | null) => {
     await guardarMantenimiento(id, {
       lab: d.lab, periodo: d.periodo, equipo: d.equipo,
       estado: A_ESTADO[d.final as EstadoFinal],
       falla: d.falla, diagnostico: d.diagnostico, repuestos: d.repuestos,
-      fecha: d.fecha, firmaUrl,
     });
     await recargar();
     setGuardado(d);
@@ -465,7 +398,7 @@ export default function Mantenimiento() {
       <ShellDocente menu={MENU_TECNICO}>
         <h1 className="dd-title">Registrar mantenimiento</h1>
         <p className="dd-subtitle">
-          {base ? `Equipo ${base.equipo}, ${base.aula}.` : "Registra una reparaciÃ³n o una revisiÃ³n."}
+          {base ? `Equipo ${base.equipo}, ${base.aula}.` : "Registra una reparación o una revisión."}
         </p>
         <FormMantenimiento
           base={base} tecnicoNombre={perfil?.nombre ?? ""}
@@ -478,7 +411,7 @@ export default function Mantenimiento() {
   return (
     <ShellDocente menu={MENU_TECNICO}>
       <h1 className="dd-title">Mantenimiento</h1>
-      <p className="dd-subtitle">Atiende las fallas reportadas y registra cada reparaciÃ³n.</p>
+      <p className="dd-subtitle">Atiende las fallas reportadas y registra cada reparación.</p>
 
       <section className="dd-reservas">
         <div className="dd-reservas__head">
@@ -505,22 +438,21 @@ export default function Mantenimiento() {
         {error && <p className="ss-error" role="alert">{error}</p>}
 
         {cargando ? (
-          <p className="dd-section-sub" style={{ marginTop: 14 }}>Cargando fallasâ€¦</p>
+          <p className="dd-section-sub" style={{ marginTop: 14 }}>Cargando fallas…</p>
         ) : visibles.length === 0 ? (
           <div className="dd-empty" role="status">
             <span className="dd-empty__icon"><ClipboardCheck size={28} /></span>
             <p className="dd-empty__title">No hay fallas</p>
             <p className="dd-empty__text">
-              {items.length > 0 ? "No hay fallas con este estado." : "Cuando alguien reporte una falla, aparecerÃ¡ aquÃ­."}
+              {items.length > 0 ? "No hay fallas con este estado." : "Cuando alguien reporte una falla, aparecerá aquí."}
             </p>
           </div>
         ) : (
           <div className="dd-list">
             {visibles.map((f) => {
               const pasos = PASOS[f.estado];
-              const meta = [f.fecha, f.aula, f.falla, `ReportÃ³\n${f.quien}`];
+              const meta = [f.fecha, f.aula, f.falla, `Reportó\n${f.quien}`];
               const abierta = f.estado === "abierta" || f.estado === "reparacion";
-              const historialAbierto = verHistorial === f.id;
               return (
                 <article key={f.id} className="dd-card" data-estado={CSS_ESTADO[f.estado]}>
                   <div className="dd-card__top">
@@ -542,38 +474,21 @@ export default function Mantenimiento() {
                     ))}
                   </div>
 
-                  {f.diagnostico && <p className="tt-meta">DiagnÃ³stico: {f.diagnostico}</p>}
+                  {f.diagnostico && <p className="tt-meta">Diagnóstico: {f.diagnostico}</p>}
 
-                  <div className="dd-card__actions">
-                    <button
-                      type="button" className="dd-btn dd-btn--ghost"
-                      aria-expanded={historialAbierto}
-                      onClick={() => setVerHistorial(historialAbierto ? null : f.id)}
-                    >
-                      <History /> {historialAbierto ? "Ocultar historial de uso" : "Ver quiÃ©n usÃ³ esta PC"}
-                    </button>
-
-                    {abierta && (
+                  {abierta && (
+                    <div className="dd-card__actions" style={{ justifyContent: "flex-end" }}>
                       <div className="tt-btns">
                         {f.estado === "abierta" && (
-                          <button
-                            className="dd-btn dd-btn--ghost"
-                            disabled={sinRed}
-                            style={sinRed ? { opacity: 0.5, cursor: "not-allowed" } : undefined}
-                            onClick={() => marcarReparacion(f.id)}
-                          >
-                            <Wrench /> Marcar en reparaciÃ³n
+                          <button className="dd-btn dd-btn--ghost" onClick={() => marcarReparacion(f.id)}>
+                            <Wrench /> Marcar en reparación
                           </button>
                         )}
                         <button className="dd-btn dd-btn--primary" onClick={() => abrirForm(f)}>
                           <Check /> Registrar mantenimiento
                         </button>
                       </div>
-                    )}
-                  </div>
-
-                  {historialAbierto && (
-                    <HistorialPc equipo={f.equipo} lab={numeroLab(f.aula) || undefined} />
+                    </div>
                   )}
                 </article>
               );
